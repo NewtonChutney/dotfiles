@@ -1,0 +1,40 @@
+{{ if has "pi" .roles -}}
+#!/bin/sh
+# Install PWM fan controller (system unit, root; /sys/class/pwm is root-owned).
+# run_onchange: re-runs if script or unit changes.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+
+# controller script
+cat > /tmp/pwm-fan.sh <<'SCRIPT'
+{{ template "pwm-fan.sh" . }}
+SCRIPT
+$SUDO install -m 755 /tmp/pwm-fan.sh /usr/local/sbin/pwm-fan.sh
+rm -f /tmp/pwm-fan.sh
+
+# system unit
+cat > /tmp/pwm-fan.service <<'UNIT'
+[Unit]
+Description=PWM fan controller (temp curve, GPIO12/PWM0)
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/pwm-fan.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+$SUDO install -m 644 /tmp/pwm-fan.service /etc/systemd/system/pwm-fan.service
+rm -f /tmp/pwm-fan.service
+
+$SUDO systemctl daemon-reload
+$SUDO systemctl enable --now pwm-fan.service
+systemctl is-active pwm-fan.service
+{{ end -}}
