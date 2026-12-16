@@ -22,9 +22,11 @@ if [ ! -d "$PWM" ]; then
 fi
 [ -d "$PWM" ] || { echo "pwm0 not available" >&2; exit 1; }
 
-if [ ! -e "$PWM/period" ]; then
+# Set period whenever it differs (after export, period exists as 0 — duty
+# writes fail while period=0, so this must run every start, not just first).
+if [ "$(cat "$PWM/period" 2>/dev/null || echo 0)" != "$PERIOD" ]; then
+    echo 0 > "$PWM/enable" 2>/dev/null || true
     echo "$PERIOD" > "$PWM/period"
-    echo 1 > "$PWM/enable"
 fi
 
 cur_duty=-1

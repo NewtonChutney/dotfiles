@@ -9,6 +9,17 @@ else
     SUDO="sudo"
 fi
 
+# ensure config.txt has the PWM overlay (rebuild-safe)
+CFG=/boot/firmware/config.txt
+if [ -f "$CFG" ] && ! grep -q "^dtoverlay=pwm,pin=12,func=4" "$CFG"; then
+    if grep -q "^dtoverlay=gpio-fan" "$CFG"; then
+        $SUDO sed -i "s/^dtoverlay=gpio-fan.*/#dtoverlay=gpio-fan\ndtoverlay=pwm,pin=12,func=4/" "$CFG"
+    else
+        echo "dtoverlay=pwm,pin=12,func=4" | $SUDO tee -a "$CFG" >/dev/null
+    fi
+    echo "NOTE: PWM overlay added to config.txt; reboot required"
+fi
+
 # controller script
 cat > /tmp/pwm-fan.sh <<'SCRIPT'
 {{ template "pwm-fan.sh" . }}
@@ -20,7 +31,7 @@ rm -f /tmp/pwm-fan.sh
 cat > /tmp/pwm-fan.service <<'UNIT'
 [Unit]
 Description=PWM fan controller (temp curve, GPIO12/PWM0)
-After=multi-user.target
+After=network.target
 
 [Service]
 Type=simple
