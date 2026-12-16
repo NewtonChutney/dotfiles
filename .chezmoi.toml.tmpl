@@ -6,7 +6,7 @@
 {{- $roles := promptMultichoiceOnce . "roles" "Which roles to apply?" $choices -}}
 {{- end -}}
 {{- else if not .roles -}}
-{{- failx "No roles configured. Pre-write [data] roles in chezmoi.toml or run interactively." -}}
+{{- fail "No roles configured. Pre-write [data] roles in chezmoi.toml or run interactively." -}}
 {{- end -}}
 
 [data]
