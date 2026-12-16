@@ -1,0 +1,24 @@
+{{ if has "pi" .roles -}}
+#!/bin/sh
+# Install sysctl settings for tailscale relay features (exit node/subnet router).
+# run_onchange: re-runs if the embedded config changes.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+cat > /tmp/99-tailscale.conf <<'EOF'
+{{ template "99-tailscale.conf" . -}}
+EOF
+$SUDO install -m 644 /tmp/99-tailscale.conf /etc/sysctl.d/99-tailscale.conf
+rm -f /tmp/99-tailscale.conf
+# apply live; fall back to /proc writes if sysctl is absent (Pi OS Lite)
+if command -v sysctl >/dev/null 2>&1; then
+    $SUDO sysctl -p /etc/sysctl.d/99-tailscale.conf
+else
+    echo 1 | $SUDO tee /proc/sys/net/ipv4/ip_forward >/dev/null
+    echo 1 | $SUDO tee /proc/sys/net/ipv6/conf/all/forwarding >/dev/null
+fi
+echo "tailscale sysctl applied: ip_forward=$(cat /proc/sys/net/ipv4/ip_forward)"
+{{ end -}}
