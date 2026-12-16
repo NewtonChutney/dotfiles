@@ -20,6 +20,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/tailscale cert bookwormpi.rufous-bee.ts.net
+WorkingDirectory=/home/newtonchutney
 ExecStartPost=/bin/sh -c 'systemctl try-restart AdGuardHome.service 2>/dev/null || true'
 User=newtonchutney
 UNIT
