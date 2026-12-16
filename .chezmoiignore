@@ -1,0 +1,13 @@
+README.md
+{{- if not (has "pi" .roles) }}
+root_
+{{- end }}
+{{- if not (has "editors" .roles) }}
+.config/helix
+.config/yazi
+.config/zellij
+{{- end }}
+{{- if not (has "base" .roles) }}
+.config/fish
+.config/starship.toml
+{{- end }}

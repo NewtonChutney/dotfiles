@@ -1,0 +1,29 @@
+{{- /* Packages per role. Run by chezmoi before applying files.
+       Non-root machines without passwordless sudo will be prompted once. */ -}}
+{{- $base := list "fish" "starship" -}}
+{{- $editors := list "helix" "yazi" "zellij" "lazygit" -}}
+{{- $dev := list "ripgrep" "fd-find" "fzf" "zoxide" "htop" "bottom" -}}
+{{- $pi := list "tailscale" "git" "curl" -}}
+{{- $pkgs := list -}}
+{{- if has "base" .roles }}{{ $pkgs = concat $pkgs $base }}{{ end -}}
+{{- if has "editors" .roles }}{{ $pkgs = concat $pkgs $editors }}{{ end -}}
+{{- if has "dev" .roles }}{{ $pkgs = concat $pkgs $dev }}{{ end -}}
+{{- if has "pi" .roles }}{{ $pkgs = concat $pkgs $pi }}{{ end -}}
+{{- if not $pkgs -}}
+exit 0
+{{- end -}}
+
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+
+echo "Installing packages for roles: {{ .roles | join ", " }}"
+if command -v apt-get >/dev/null 2>&1; then
+    $SUDO apt-get update
+    $SUDO apt-get install -y {{ $pkgs | join " " }}
+else
+    echo "No apt-get; install manually: {{ $pkgs | join " " }}" >&2
+fi
