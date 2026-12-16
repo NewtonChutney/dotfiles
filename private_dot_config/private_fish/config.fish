@@ -6,10 +6,11 @@ if status is-interactive
 
     # bind ctrl-h backward-kill-word
     # bind alt-backspace backward-kill-word
-end
-
-# Added by LM Studio CLI (lms)
-set -gx PATH $PATH /home/nmucheli/.lmstudio/bin
+{{/* portable PATH: local + cargo bins */ -}}
+test -d $HOME/.local/bin; and fish_add_path $HOME/.local/bin
+test -d $HOME/.cargo/bin; and fish_add_path $HOME/.cargo/bin
+# Added by LM Studio CLI (lms) — only on machines that have it
+test -d /home/nmucheli/.lmstudio/bin; and fish_add_path /home/nmucheli/.lmstudio/bin
 # End of LM Studio CLI section
 
 set -gx EDITOR hx

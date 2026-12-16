@@ -1,4 +1,5 @@
 if status is-interactive
-    # starship init fish | source
-    starship init fish --print-full-init | sed 's/"$(commandline)"/(commandline | string collect)/' | source
+    if command -v starship >/dev/null 2>&1
+        starship init fish --print-full-init | sed 's/"$(commandline)"/(commandline | string collect)/' | source
+    end
 end
