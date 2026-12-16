@@ -1,6 +1,8 @@
 #!/bin/sh
-{{- /* Packages per role. Run by chezmoi before applying files.
-       Non-root machines without passwordless sudo will be prompted once. */ -}}
+{{- /*
+  Packages per role. Run by chezmoi before applying files.
+  Non-root machines without passwordless sudo will be prompted once.
+*/ -}}
 {{- $base := list "fish" "starship" -}}
 {{- $editors := list "helix" "yazi" "zellij" "lazygit" -}}
 {{- $dev := list "ripgrep" "fd-find" "fzf" "zoxide" "htop" "bottom" -}}
@@ -10,9 +12,9 @@
 {{- if has "editors" .roles }}{{ $pkgs = concat $pkgs $editors }}{{ end -}}
 {{- if has "dev" .roles }}{{ $pkgs = concat $pkgs $dev }}{{ end -}}
 {{- if has "pi" .roles }}{{ $pkgs = concat $pkgs $pi }}{{ end -}}
-{{- if not $pkgs -}}
+{{- if not $pkgs }}
 exit 0
-{{- end -}}
+{{- end }}
 set -eu
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
