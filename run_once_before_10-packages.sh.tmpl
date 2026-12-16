@@ -1,31 +1,81 @@
 #!/bin/sh
 {{- /*
   Packages per role. Run by chezmoi before applying files.
-  Non-root machines without passwordless sudo will be prompted once.
+  apt for what Debian provides; upstream binaries for the rest (arm64/amd64).
 */ -}}
 {{- $base := list "fish" "starship" -}}
-{{- $editors := list "helix" "yazi" "zellij" "lazygit" -}}
-{{- $dev := list "ripgrep" "fd-find" "fzf" "zoxide" "htop" "bottom" -}}
-{{- $pi := list "tailscale" "git" "curl" -}}
+{{- $dev := list "ripgrep" "fd-find" "fzf" "zoxide" "htop" -}}
+{{- $pi := list "git" "curl" -}}
 {{- $pkgs := list -}}
 {{- if has "base" .roles }}{{ $pkgs = concat $pkgs $base }}{{ end -}}
-{{- if has "editors" .roles }}{{ $pkgs = concat $pkgs $editors }}{{ end -}}
 {{- if has "dev" .roles }}{{ $pkgs = concat $pkgs $dev }}{{ end -}}
 {{- if has "pi" .roles }}{{ $pkgs = concat $pkgs $pi }}{{ end -}}
-{{- if not $pkgs }}
-exit 0
-{{- end }}
 set -eu
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
 else
     SUDO="sudo"
 fi
+BIN="$HOME/.local/bin"
+mkdir -p "$BIN"
 
 echo "Installing packages for roles: {{ .roles | join ", " }}"
 if command -v apt-get >/dev/null 2>&1; then
-    $SUDO apt-get update
+    $SUDO apt-get update -qq
     $SUDO apt-get install -y {{ $pkgs | join " " }}
 else
     echo "No apt-get; install manually: {{ $pkgs | join " " }}" >&2
 fi
+{{ if has "editors" .roles -}}
+{{/* helix, yazi, zellij: not in Debian main; install from upstream releases */ -}}
+ARCH=$(uname -m)
+case "$ARCH" in
+    aarch64) UP_ARCH=aarch64 ;;
+    x86_64)  UP_ARCH=x86_64 ;;
+    *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
+esac
+
+# lazygit IS in apt; helix/yazi/zellij are not
+$SUDO apt-get install -y lazygit
+
+command -v hx >/dev/null 2>&1 || {
+    echo "installing helix from upstream..."
+    URL=$(curl -fsSL https://api.github.com/repos/helix-editor/helix/releases/latest \
+        | grep -o "https://[^\"]*linux-${UP_ARCH}.tar.xz" | head -1)
+    [ -n "$URL" ] && curl -fsSL "$URL" | tar -xJ -C /tmp \
+        && hxd=$(find /tmp -maxdepth 1 -name "helix-*" -type d | head -1) \
+        && mkdir -p "$HOME/.local/share/helix" \
+        && cp -r "$hxd"/runtime "$HOME/.local/share/helix/" \
+        && install -m 755 "$hxd"/hx "$BIN/hx" \
+        && rm -rf "$hxd" || echo "helix install failed" >&2
+}
+command -v yazi >/dev/null 2>&1 || {
+    echo "installing yazi from upstream..."
+    URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
+        | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.zip" | head -1)
+    [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.zip \
+        && python3 -c "import zipfile,os,stat; z=zipfile.ZipFile('/tmp/yazi.zip'); [z.extract(f,'/tmp') for f in z.namelist() if f.endswith('yazi')]" 2>/dev/null \
+        || unzip -j -o /tmp/yazi.zip -d /tmp '*yazi' \
+        && install -m 755 /tmp/yazi "$BIN/yazi" \
+        && rm -f /tmp/yazi.zip /tmp/yazi || echo "yazi install failed" >&2
+}
+command -v zellij >/dev/null 2>&1 || {
+    echo "installing zellij from upstream..."
+    URL=$(curl -fsSL https://api.github.com/repos/zellij-org/zellij/releases/latest \
+        | grep -o "https://[^\"]*zellij-${UP_ARCH}-unknown-linux-musl.tar.gz" | head -1)
+    [ -n "$URL" ] && curl -fsSL "$URL" | tar -xz -C /tmp \
+        && install -m 755 /tmp/zellij "$BIN/zellij" \
+        && rm -f /tmp/zellij || echo "zellij install failed" >&2
+}
+{{- end }}
+{{ if has "pi" .roles -}}
+{{/* tailscale: official apt repo */ -}}
+if ! command -v tailscale >/dev/null 2>&1; then
+    curl -fsSL https://pkgs.tailscale.com/stable/debian/bookworm.nokey.gpg | $SUDO tee /usr/share/keyrings/tailscale-keyring.gpg >/dev/null
+    $SUDO chmod 644 /usr/share/keyrings/tailscale-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/tailscale-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main" \
+        | $SUDO tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+    $SUDO apt-get update -qq && $SUDO apt-get install -y tailscale
+fi
+{{- end }}
+echo "packages done"
