@@ -1,4 +1,5 @@
 #!/bin/sh
+
 {{- /*
   Packages per role. Run by chezmoi before applying files.
   apt for what Debian provides; upstream binaries for the rest (arm64/amd64).
@@ -10,6 +11,10 @@
 {{- if has "base" .roles }}{{ $pkgs = concat $pkgs $base }}{{ end -}}
 {{- if has "dev" .roles }}{{ $pkgs = concat $pkgs $dev }}{{ end -}}
 {{- if has "pi" .roles }}{{ $pkgs = concat $pkgs $pi }}{{ end -}}
+{{ if has "editors" .roles -}}
+{{/* lazygit is in apt; helix/yazi/zellij come from upstream below */ -}}
+{{- $pkgs = concat $pkgs (list "lazygit") -}}
+{{- end }}
 set -eu
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
@@ -35,9 +40,6 @@ case "$ARCH" in
     *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
 esac
 
-# lazygit IS in apt; helix/yazi/zellij are not
-$SUDO apt-get install -y lazygit
-
 command -v hx >/dev/null 2>&1 || {
     echo "installing helix from upstream..."
     URL=$(curl -fsSL https://api.github.com/repos/helix-editor/helix/releases/latest \
@@ -54,10 +56,9 @@ command -v yazi >/dev/null 2>&1 || {
     URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
         | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.zip" | head -1)
     [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.zip \
-        && python3 -c "import zipfile,os,stat; z=zipfile.ZipFile('/tmp/yazi.zip'); [z.extract(f,'/tmp') for f in z.namelist() if f.endswith('yazi')]" 2>/dev/null \
-        || unzip -j -o /tmp/yazi.zip -d /tmp '*yazi' \
-        && install -m 755 /tmp/yazi "$BIN/yazi" \
-        && rm -f /tmp/yazi.zip /tmp/yazi || echo "yazi install failed" >&2
+        && (cd /tmp && python3 -m zipfile -e yazi.zip yazi-extract) \
+        && install -m 755 "$(find /tmp/yazi-extract -name yazi -type f | head -1)" "$BIN/yazi" \
+        && rm -rf /tmp/yazi.zip /tmp/yazi-extract || echo "yazi install failed" >&2
 }
 command -v zellij >/dev/null 2>&1 || {
     echo "installing zellij from upstream..."
