@@ -1,0 +1,46 @@
+{{ if has "pi" .roles -}}
+#!/bin/sh
+# Install tailscale cert renewal timer (weekly) + AdGuardHome restart-on-renew.
+# run_onchange: re-runs if the embedded units change.
+# Certs renew via `tailscale cert` (atomic temp+rename); AdGuardHome's fsnotify
+# can hold the old inode, so we try-restart it after each renewal run.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+else
+    SUDO="sudo"
+fi
+
+cat > /tmp/tailscale-cert.service <<'UNIT'
+[Unit]
+Description=Renew Tailscale cert for AdGuardHome
+After=tailscaled.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tailscale cert bookwormpi.rufous-bee.ts.net
+ExecStartPost=/bin/sh -c 'systemctl try-restart AdGuardHome.service 2>/dev/null || true'
+User=newtonchutney
+UNIT
+
+cat > /tmp/tailscale-cert.timer <<'UNIT'
+[Unit]
+Description=Weekly Tailscale cert renewal
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+$SUDO install -m 644 /tmp/tailscale-cert.service /etc/systemd/system/tailscale-cert.service
+$SUDO install -m 644 /tmp/tailscale-cert.timer /etc/systemd/system/tailscale-cert.timer
+rm -f /tmp/tailscale-cert.service /tmp/tailscale-cert.timer
+$SUDO systemctl daemon-reload
+$SUDO systemctl enable --now tailscale-cert.timer
+$SUDO systemctl list-timers tailscale-cert.timer --no-pager | tail -1
+{{ end -}}
