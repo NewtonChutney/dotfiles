@@ -14,7 +14,7 @@
 {{ if has "editors" .roles -}}
 {{/* lazygit + hx are in apt (Debian ships helix as 'hx'); yazi/zellij from upstream below */ -}}
 {{- $pkgs = concat $pkgs (list "lazygit" "hx") -}}
-set -eu
+{{- end }}
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
 else
