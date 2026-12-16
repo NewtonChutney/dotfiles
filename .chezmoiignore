@@ -1,7 +1,25 @@
 README.md
-{{- if not (has "pi" .roles) }}
 root_
-{{- end }}
+
+# secrets: never add these via chezmoi add (carry deliberately with --encrypt)
+.config/gh/hosts.yml
+.config/tailscale
+.local/share/tailscale
+.local/share/containers
+.local/share/gh
+.local/share/keyrings
+.ssh/id_*
+.ssh/*.key
+.ssh/known_hosts*
+.netrc
+.aws
+.kube
+.gnupg
+.docker/config.json
+.config/AdGuardHome
+
+{{- if not (has "pi" .roles) }}
+{{ end -}}
 {{- if not (has "editors" .roles) }}
 .config/helix
 .config/yazi
