@@ -43,7 +43,7 @@ esac
 command -v hx >/dev/null 2>&1 || {
     echo "installing helix from upstream..."
     URL=$(curl -fsSL https://api.github.com/repos/helix-editor/helix/releases/latest \
-        | grep -o "https://[^\"]*linux-${UP_ARCH}.tar.xz" | head -1)
+        | grep -o "https://[^\"]*${UP_ARCH}-linux.tar.xz" | head -1)
     [ -n "$URL" ] && curl -fsSL "$URL" | tar -xJ -C /tmp \
         && hxd=$(find /tmp -maxdepth 1 -name "helix-*" -type d | head -1) \
         && mkdir -p "$HOME/.local/share/helix" \
@@ -54,11 +54,10 @@ command -v hx >/dev/null 2>&1 || {
 command -v yazi >/dev/null 2>&1 || {
     echo "installing yazi from upstream..."
     URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
-        | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.zip" | head -1)
-    [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.zip \
-        && (cd /tmp && python3 -m zipfile -e yazi.zip yazi-extract) \
-        && install -m 755 "$(find /tmp/yazi-extract -name yazi -type f | head -1)" "$BIN/yazi" \
-        && rm -rf /tmp/yazi.zip /tmp/yazi-extract || echo "yazi install failed" >&2
+        | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.deb" | head -1)
+    [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.deb \
+        && $SUDO dpkg -i /tmp/yazi.deb \
+        && rm -f /tmp/yazi.deb || echo "yazi install failed" >&2
 }
 command -v zellij >/dev/null 2>&1 || {
     echo "installing zellij from upstream..."
@@ -72,7 +71,7 @@ command -v zellij >/dev/null 2>&1 || {
 {{ if has "pi" .roles -}}
 {{/* tailscale: official apt repo */ -}}
 if ! command -v tailscale >/dev/null 2>&1; then
-    curl -fsSL https://pkgs.tailscale.com/stable/debian/bookworm.nokey.gpg | $SUDO tee /usr/share/keyrings/tailscale-keyring.gpg >/dev/null
+    curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.asc | $SUDO tee /usr/share/keyrings/tailscale-keyring.gpg >/dev/null
     $SUDO chmod 644 /usr/share/keyrings/tailscale-keyring.gpg
     echo "deb [signed-by=/usr/share/keyrings/tailscale-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main" \
         | $SUDO tee /etc/apt/sources.list.d/tailscale.list >/dev/null
