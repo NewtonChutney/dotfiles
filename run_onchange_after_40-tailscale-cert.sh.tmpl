@@ -1,6 +1,6 @@
 {{ if has "pi" .roles -}}
 #!/bin/sh
-# Install tailscale cert renewal timer (every 15 days) + AdGuardHome restart-on-renew.
+# Install tailscale cert renewal timer (twice monthly: 1st & 16th) + AdGuardHome restart-on-renew.
 # run_onchange: re-runs if the embedded units change.
 # Certs renew via `tailscale cert` (atomic temp+rename); AdGuardHome's fsnotify
 # can hold the old inode, so we try-restart it after each renewal run.
@@ -30,8 +30,7 @@ cat > /tmp/tailscale-cert.timer <<'UNIT'
 Description=Tailscale cert renewal (every 15 days)
 
 [Timer]
-OnUnitActiveSec=15d
-OnBootSec=15d
+OnCalendar=*-*-1,16
 Persistent=true
 RandomizedDelaySec=1h
 
