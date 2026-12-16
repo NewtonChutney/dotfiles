@@ -18,6 +18,11 @@ root_
 .docker/config.json
 .config/AdGuardHome
 
+# secrets + machine state: never manage or delete via apply
+.config/fish/fish_variables
+.config/zellij/config.kdl.bak
+.config/zellij/config.kdl.bak.1
+
 {{- if not (has "pi" .roles) }}
 {{ end -}}
 {{- if not (has "editors" .roles) }}

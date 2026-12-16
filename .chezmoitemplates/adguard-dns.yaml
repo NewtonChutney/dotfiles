@@ -1,0 +1,48 @@
+{{/* AdGuardHome DNS settings — only upstreams/filters, no users/DHCP/rewrites.
+      Merged into the live YAML by run_onchange_after_40-adguard.sh.tmpl. */ -}}
+{{ define "adguardDns" -}}
+upstream_dns:
+  - https://dns11.quad9.net/dns-query
+  - tls://dns11.quad9.net
+  - quic://dns.adguard-dns.com
+  - sdns://AQMAAAAAAAAAETk0LjE0MC4xNC4xNDo1NDQzINErR_JS3PLCu_iZEIbq95zkSV2LFsigxDIuUso_OQhzIjIuZG5zY3J5cHQuZGVmYXVsdC5uczEuYWRndWFyZC5jb20
+  - '[/lan/]192.168.88.1'
+  - '[/168.192.in-addr.arpa/]192.168.88.1'
+  - '[/100.in-addr.arpa/]100.100.100.100'
+bootstrap_dns:
+  - 106.51.255.135
+  - 106.51.156.186
+  - 9.9.9.11
+  - 149.112.112.11
+  - 2620:fe::11
+  - 2620:fe:fe:11
+upstream_mode: load_balance
+filters:
+  - enabled: true
+    name: AdGuard DNS filter
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt
+  - enabled: true
+    name: AdAway Default Blocklist
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt
+  - enabled: true
+    name: Phishing URL Blocklist (PhishTank and OpenPhish)
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_30.txt
+  - enabled: true
+    name: HaGeZi's DynDNS Blocklist
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_54.txt
+  - enabled: true
+    name: Peter Lowe's Blocklist
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_3.txt
+  - enabled: true
+    name: Malicious URL Blocklist (URLHaus)
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_11.txt
+  - enabled: true
+    name: uBlock₀ filters – Badware risks
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_50.txt
+  - enabled: true
+    name: Steven Black's List
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_33.txt
+  - enabled: true
+    name: Hagezi Multipro
+    url: https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt
+{{ end -}}
