@@ -1,7 +1,6 @@
+theme = {{ if hasKey . "rootTheme" }}'merionette'{{ else }}'everforest_dark'{{ end }}
 # theme = 'tokyonight_storm'
 # theme = 'snazzy'
-theme = 'everforest_dark'
-# theme = 'merionette'
 # theme = 'catppuccin_mocha'
 
 [editor]
@@ -40,10 +39,7 @@ B = "extend_prev_word_start"
 "A-b" = "move_prev_long_word_start"
 "A-B" = "extend_prev_long_word_start"
 
-[keys.normal.C-y]
-y = ":sh zellij run -c -f -x 10% -y 10% --width 80% --height 80% -- bash ~/.config/helix/yazi-picker.sh open"
-v = ":sh zellij run -c -f -x 10% -y 10% --width 80% --height 80% -- bash ~/.config/helix/yazi-picker.sh vsplit"
-h = ":sh zellij run -c -f -x 10% -y 10% --width 80% --height 80% -- bash ~/.config/helix/yazi-picker.sh hsplit"
+
 
 [keys.normal.space]
 "F" = "file_picker_in_current_buffer_directory"

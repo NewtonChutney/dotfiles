@@ -11,12 +11,10 @@ else
 fi
 $SUDO install -d -m 700 /root/.config/helix
 $SUDO sh -c 'cat > /root/.config/helix/config.toml' <<'HXEOF'
-{{ template "helix-config.toml" . -}}
+{{ template "helix-config.toml" (dict "rootTheme" true) -}}
 HXEOF
 $SUDO sh -c 'cat > /root/.config/helix/languages.toml' <<'LGEOF'
 {{ template "helix-languages.toml" . -}}
 LGEOF
-$SUDO install -m 755 "{{ .chezmoi.sourceDir }}/root_/root/.config/helix/yazi-picker.sh" \
-    /root/.config/helix/yazi-picker.sh
 echo "root helix config installed"
 {{ end -}}
