@@ -12,9 +12,8 @@
 {{- if has "dev" .roles }}{{ $pkgs = concat $pkgs $dev }}{{ end -}}
 {{- if has "pi" .roles }}{{ $pkgs = concat $pkgs $pi }}{{ end -}}
 {{ if has "editors" .roles -}}
-{{/* lazygit is in apt; helix/yazi/zellij come from upstream below */ -}}
-{{- $pkgs = concat $pkgs (list "lazygit") -}}
-{{- end }}
+{{/* lazygit + hx are in apt (Debian ships helix as 'hx'); yazi/zellij from upstream below */ -}}
+{{- $pkgs = concat $pkgs (list "lazygit" "hx") -}}
 set -eu
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
@@ -40,17 +39,9 @@ case "$ARCH" in
     *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
 esac
 
-command -v hx >/dev/null 2>&1 || {
-    echo "installing helix from upstream..."
-    URL=$(curl -fsSL https://api.github.com/repos/helix-editor/helix/releases/latest \
-        | grep -o "https://[^\"]*${UP_ARCH}-linux.tar.xz" | head -1)
-    [ -n "$URL" ] && curl -fsSL "$URL" | tar -xJ -C /tmp \
-        && hxd=$(find /tmp -maxdepth 1 -name "helix-*" -type d | head -1) \
-        && mkdir -p "$HOME/.local/share/helix" \
-        && cp -r "$hxd"/runtime "$HOME/.local/share/helix/" \
-        && install -m 755 "$hxd"/hx "$BIN/hx" \
-        && rm -rf "$hxd" || echo "helix install failed" >&2
-}
+if ! dpkg -s hx >/dev/null 2>&1; then
+    echo "hx not from apt (unsupported distro?); skipping upstream helix install" >&2
+fi
 command -v yazi >/dev/null 2>&1 || {
     echo "installing yazi from upstream..."
     URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
