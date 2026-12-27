@@ -33,8 +33,12 @@ get_cur() {
 }
 
 set_val() {
+    local val=$4
+    # kglobalshortcutsrc values hold KConfig-escaped \t in-file; kwriteconfig6 would
+    # escape our literal backslash again (=> \\t, read back as text). Hand it a real tab.
+    [[ "$1" == kglobalshortcutsrc ]] && [[ "$val" == *'\'* ]] && val=${val//\\t/$'\t'}
     mapfile -d '' a < <(kc_args "$1" "$2" "$3")
-    kwriteconfig6 "${a[@]}" "$4"
+    kwriteconfig6 "${a[@]}" "$val"
 }
 
 # --- kglobalaccel live-shortcut handling -------------------------------------
