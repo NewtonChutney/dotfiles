@@ -1,59 +1,54 @@
 {{- /* Role registry: single source of truth.
 
   Usage at the top of any role-gated template:
-      {{ $active := include "roles.gotmpl" . }}
+      {{ $active := includeTemplate "roles.gotmpl" . | fromJson }}
       {{ if hasKey $active "tools.hx" }}...{{ end }}
 
-  Membership: a role is active when .roles lists it directly OR lists its
-  group parent — "tools.hx" is active when roles contains "tools.hx" or
-  "tools". Old flat names (base, editors, dev, pi, kde-dev) are aliased
-  into the new groups so existing chezmoi.toml configs keep working.
+  Hierarchy (any level selectable; selecting a parent selects all descendants):
+      shell > shell.prompt > shell.fish, shell.starship
+            > shell.cli    > shell.ripgrep, shell.fd, shell.fzf,
+                               shell.zoxide, shell.htop
+      tools > tools.hx, tools.lazygit, tools.yazi, tools.zellij
+      pi    > pi.git, pi.curl, pi.tailscale
+      kde   > kde.plasma
 
-  Groups: shell (fish, starship, ripgrep, fd, fzf, zoxide, htop),
-          tools (hx, lazygit, yazi, zellij),
-          pi   (git, curl, tailscale),
-          kde  (plasma).
+  Legacy flat names (base, editors, dev, pi, kde-dev) alias into the tree so
+  existing chezmoi.toml configs keep working.
+
+  Engine notes (verified chezmoi 2.75): defines don't cross templates and
+  template output can't be captured, so this emits JSON and consumers do
+  includeTemplate | fromJson.
 */ -}}
-{{- $active := dict -}}
-{{- $roles := .roles -}}
-{{- $groups := dict
-    "shell.fish"      "shell"
-    "shell.starship"  "shell"
-    "shell.ripgrep"   "shell"
-    "shell.fd"        "shell"
-    "shell.fzf"       "shell"
-    "shell.zoxide"    "shell"
-    "shell.htop"      "shell"
-    "tools.hx"        "tools"
-    "tools.lazygit"   "tools"
-    "tools.yazi"      "tools"
-    "tools.zellij"    "tools"
-    "pi.git"          "pi"
-    "pi.curl"         "pi"
-    "pi.tailscale"    "pi"
-    "kde.plasma"      "kde"
+{{- $descendants := dict
+    "shell"         (list "shell.prompt" "shell.cli" "shell.fish" "shell.starship" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop")
+    "shell.prompt"  (list "shell.fish" "shell.starship")
+    "shell.cli"     (list "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop")
+    "tools"         (list "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij")
+    "pi"            (list "pi.git" "pi.curl" "pi.tailscale")
+    "kde"           (list "kde.plasma")
 -}}
-{{- range $k, $v := $groups -}}
-{{- if or (has $k $roles) (has $v $roles) -}}
+{{- $active := dict -}}
+{{- range $_, $r := .roles -}}
+{{- $_ := set $active $r "true" -}}
+{{- $kids := index $descendants $r -}}
+{{- range $_, $k := $kids -}}
 {{- $_ := set $active $k "true" -}}
 {{- end -}}
 {{- end -}}
-{{- /* legacy aliases: base->shell.*, editors->tools.*, dev->shell cli, kde-dev->kde.plasma */ -}}
-{{- if or (has "base" $roles) (has "shell" $roles) -}}
-{{- $_ := set $active "shell.fish" "true" -}}
-{{- $_ := set $active "shell.starship" "true" -}}
-{{- end -}}
-{{- if has "dev" $roles -}}
-{{- range $k, $v := dict "shell.ripgrep" "shell" "shell.fd" "shell" "shell.fzf" "shell" "shell.zoxide" "shell" "shell.htop" "shell" -}}
+{{- /* legacy aliases */ -}}
+{{- $roles := .roles -}}
+{{- range $_, $legacy := list
+    (list "base" "shell.prompt")
+    (list "dev" "shell.cli")
+    (list "editors" "tools")
+    (list "kde-dev" "kde.plasma")
+-}}
+{{- if has (index $legacy 0) $roles -}}
+{{- $_ := set $active (index $legacy 1) "true" -}}
+{{- $kids := index $descendants (index $legacy 1) -}}
+{{- range $_, $k := $kids -}}
 {{- $_ := set $active $k "true" -}}
 {{- end -}}
 {{- end -}}
-{{- if has "editors" $roles -}}
-{{- range $k, $v := dict "tools.hx" "tools" "tools.lazygit" "tools" "tools.yazi" "tools" "tools.zellij" "tools" -}}
-{{- $_ := set $active $k "true" -}}
-{{- end -}}
-{{- end -}}
-{{- if has "kde-dev" $roles -}}
-{{- $_ := set $active "kde.plasma" "true" -}}
 {{- end -}}
 {{- $active | toJson -}}
