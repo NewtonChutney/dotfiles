@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Interactive applier for KDE customizations, one key at a time.
+# Each entry: file|group|key|value|description
+# Nested groups use "][":  services][org.kde.kwi.desktop  ->  [services][org.kde.kwi.desktop]
+# Run:  kde-settings          (prompt per setting)
+#       kde-settings -y       (apply all, no prompts)
+set -u
+
+ALL=0
+[[ "${1:-}" == "-y" ]] && ALL=1
+kc_args() { # file group key -> kwriteconfig/kreadconfig args
+    local args=(--file "$1" --key "$3")
+    local -a gs=()
+    if [[ "$2" == *"]["* ]]; then
+        IFS=$'\x01' read -ra gs <<< "${2//][/$'\x01'}"
+    else
+        gs=("$2")
+    fi
+    for g in "${gs[@]}"; do args+=(--group "$g"); done
+    printf '%s\0' "${args[@]}"
+}
+
+get_cur() {
+    mapfile -d '' a < <(kc_args "$1" "$2" "$3")
+    kreadconfig6 "${a[@]}" 2>/dev/null
+}
+
+set_val() {
+    mapfile -d '' a < <(kc_args "$1" "$2" "$3")
+    kwriteconfig6 "${a[@]}" "$4"
+}
+
+ENTRIES=(
+'kwinrc|NightColor|Active|true|Night Color enabled'
+'kwinrc|Plugins|blurEnabled|true|Blur effect'
+'kwinrc|Plugins|translucencyEnabled|true|Translucency effect'
+'kwinrc|ElectricBorders|BottomLeft|ApplicationLauncher|Screen corner: bottom-left opens app launcher'
+'kwinrc|ElectricBorders|TopLeft|ActivityManager|Screen corner: top-left opens activity manager'
+'kwinrc|Windows|ElectricBorders|1|Electric border action: single press'
+'kwinrc|Windows|PerOutputVirtualDesktops|true|Virtual desktops per output'
+'kwinrc|Xwayland|Scale|1.4|Xwayland scaling (HiDPI panel)'
+'kwinrc|Effect-overview|BorderActivate|9|Overview via screen edge (code 9)'
+'kglobalshortcutsrc|kwin|Overview|Meta+W\tMeta+Tab,Meta+W,Toggle Overview|Overview: Meta+W and Meta+Tab'
+'kglobalshortcutsrc|kwin|Walk Through Windows|Alt+Tab,Alt+Tab,Walk Through Windows|Alt-Tab (drop Meta+Tab alternate)'
+'kglobalshortcutsrc|kwin|Window Operations Menu|Alt+Space\tAlt+F3,Alt+F3,Window Menu|Window ops menu: Alt+Space'
+'kglobalshortcutsrc|plasmashell|next activity|Meta+A,none,Walk through activities|Next activity: Meta+A'
+'kglobalshortcutsrc|plasmashell|previous activity|Meta+Shift+A,none,Walk through activities (Reverse)|Previous activity: Meta+Shift+A'
+'kglobalshortcutsrc|ksmserver|Log Out|Ctrl+Alt+Del\tMeta+F4,Ctrl+Alt+Del,Show Logout Screen|Logout screen: + Meta+F4'
+'kglobalshortcutsrc|services][org.kde.kwi.desktop|_launch|Ctrl+Alt+T|kwi (terminal) on Ctrl+Alt+T'
+'kglobalshortcutsrc|services][org.kde.konsole.desktop|_launch|none|Disable Konsole shortcut'
+'kglobalshortcutsrc|services][com.mitchellh.ghostty.desktop|_launch|none|Disable Ghostty shortcut'
+'kglobalshortcutsrc|services][org.kde.spectacle.desktop|RecordRegion|Meta+Shift+R|Spectacle record region: Meta+Shift+R'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|Description|Window settings for zen|Rule: zen PiP (description)'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|above|true|Rule: zen PiP keep above'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|aboverule|3|Rule: zen PiP force above'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|wmclass|zen|Rule: zen PiP wmclass'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|wmclassmatch|1|Rule: zen PiP wmclass match'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|title|Picture-in-Picture|Rule: zen PiP title'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|titlematch|1|Rule: zen PiP title match'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|types|1|Rule: zen PiP window type'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|Description|Window settings for google-chrome|Rule: Meet (description)'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|above|true|Rule: Meet keep above'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|aboverule|3|Rule: Meet force above'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|title|Meet -|Rule: Meet title'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|titlematch|2|Rule: Meet title match (substring)'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|types|1|Rule: Meet window type'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|wmclass|chrome google-chrome|Rule: Meet wmclass'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|wmclasscomplete|true|Rule: Meet wmclass complete'
+'kwinrulesrc|a100678f-6bad-4a4b-9d53-f54e60055927|wmclassmatch|1|Rule: Meet wmclass match'
+)
+
+applied=0
+for e in "${ENTRIES[@]}"; do
+    IFS='|' read -r file group key value desc <<< "$e"
+    cur=$(get_cur "$file" "$group" "$key")
+    if [[ "$cur" == "$value" ]]; then
+        echo "✓ $desc — already set"
+        continue
+    fi
+    if [[ $ALL -eq 0 ]]; then
+        echo "$desc"
+        echo "  $file: [$group] $key"
+        echo "  current: ${cur:-<unset>}  →  new: $value"
+        read -r -p "  apply? [y/N/a(all)/q(uit)] " ans </dev/tty || ans=q
+        case "$ans" in
+            y|Y) ;;
+            a|A) ALL=1 ;;
+            *) [[ "$ans" == q* || "$ans" == Q* ]] && break; echo "  skipped"; continue ;;
+        esac
+    fi
+    set_val "$file" "$group" "$key" "$value"
+    ((applied++))
+done
+
+echo
+echo "Applied $applied setting(s)."
+if ((applied > 0)); then
+    qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 && echo "KWin reconfigured."
+    echo "Shortcuts take effect on next login (kglobalaccel picks up kglobalshortcutsrc changes then)."
+fi
