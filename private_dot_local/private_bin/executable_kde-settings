@@ -4,10 +4,17 @@
 # Nested groups use "][":  services][org.kde.kwi.desktop  ->  [services][org.kde.kwi.desktop]
 # Run:  kde-settings          (prompt per setting)
 #       kde-settings -y       (apply all, no prompts)
+#
+# kglobalshortcutsrc entries go through the LIVE kglobalaccel DBus API
+# (org.kde.KGlobalAccel.setForeignShortcutKeys), the same call System
+# Settings' Apply button makes: updates the running session AND persists the
+# file. Writing the file with kwriteconfig6 does NOT work for live sessions —
+# kglobalaccel clobbers it with in-memory state on session restart.
 set -u
 
 ALL=0
 [[ "${1:-}" == "-y" ]] && ALL=1
+
 kc_args() { # file group key -> kwriteconfig/kreadconfig args
     local args=(--file "$1" --key "$3")
     local -a gs=()
@@ -29,6 +36,108 @@ set_val() {
     mapfile -d '' a < <(kc_args "$1" "$2" "$3")
     kwriteconfig6 "${a[@]}" "$4"
 }
+
+# --- kglobalaccel live-shortcut handling -------------------------------------
+
+# Qt modifier bits (Qt::KeyboardModifier<<25 in the int32 key encoding)
+declare -A QT_MOD=(
+    [Shift]=0x02000000 [Ctrl]=0x04000000 [Alt]=0x08000000 [Meta]=0x10000000
+    [Keypad]=0x20000000
+)
+# Qt::Key codes we need (non-exhaustive; extended below by ascii fallthrough)
+declare -A QT_KEY=(
+    [Tab]=0x01000001 [Backtab]=0x01000002 [Backspace]=0x01000003 [Return]=0x01000004
+    [Enter]=0x01000005 [Insert]=0x01000006 [Delete]=0x01000007 [Pause]=0x01000008
+    [Print]=0x01000009 [SysReq]=0x0100000a [Home]=0x01000010 [End]=0x01000011
+    [Left]=0x01000012 [Up]=0x01000013 [Right]=0x01000014 [Down]=0x01000015
+    [PgUp]=0x01000016 [PgDown]=0x01000017 [F1]=0x01000030 [F2]=0x01000031
+    [F3]=0x01000032 [F4]=0x01000033 [F5]=0x01000034 [F6]=0x01000035 [F7]=0x01000036
+    [F8]=0x01000037 [F9]=0x01000038 [F10]=0x01000039 [F11]=0x0100003a [F12]=0x0100003b
+    [Space]=0x1000020 [Esc]=0x01000000 [Menu]=0x01000055 [Backquote]=0x60 [Tilde]=0x7e
+    # KDE token aliases
+    [Del]=0x01000007 [PgUp]=0x01000016 [PgDown]=0x01000017
+    [Grave]=0x60 [Return]=0x01000004
+)
+
+# Encode one KDE shortcut token ("Meta+Shift+A", "Alt+Tab", "none") to the
+# Qt int32 encoding used by kglobalaccel: sum(modifier<<25...) + qtKey.
+# A token may also be "Media Play" etc. — unsupported ones return 1.
+qt_encode() { # -> echoes int32, rc 0/1
+    local tok=$1 mods=0 k
+    [[ "$tok" == "none" || -z "$tok" ]] && { echo 0; return 0; }
+    while [[ "$tok" == *+* ]]; do
+        local mod=${tok%%+*}
+        [[ -z "${QT_MOD[$mod]:-}" ]] && return 1
+        (( mods += QT_MOD[$mod] ))
+        tok=${tok#*+}
+    done
+    # strip spaces (e.g. "Media Play" unsupported anyway)
+    if [[ -n "${QT_KEY[$tok]:-}" ]]; then
+        k=${QT_KEY[$tok]}
+    elif [[ "$tok" =~ ^[A-Z0-9]$ ]]; then
+        printf -v k '%d' "'$tok"
+    elif [[ "$tok" =~ ^[a-z0-9]$ ]]; then
+        printf -v k '%d' "'${tok^^}"
+    else
+        return 1
+    fi
+    echo $(( mods + k ))
+}
+
+# Encode a whole "cur\talt1" binding string into GVariant a(ai): [[k,0,0,0],...]
+# Skips empty/none tokens. rc 1 if any token unsupported.
+gv_keys() {
+    local raw=$1 out="[" tok enc first=1
+    raw=${raw//\\t/$'\t'}   # ENTRIES store literal \t; convert to real tab
+    local IFS=$'\t'
+    read -ra toks <<< "$raw"
+    for tok in "${toks[@]}"; do
+        [[ -z "$tok" || "$tok" == "none" ]] && continue
+        # the launch/service entries use "Launch (C)" style media keys — unsupported live
+        enc=$(qt_encode "$tok") || return 1
+        if (( first )); then first=0; else out+=","; fi
+        out+="([$enc,0,0,0],)"
+    done
+    out+="]"
+    [[ "$out" == "[]" ]] && { echo "[([0,0,0,0],)]"; return 0; }  # none -> empty seq
+    echo "$out"
+}
+
+# actionId + label come from the file/group/key/value:
+#   value = "Binding[,alt]\tDefault,Label"  (KConfig format: current,default,label)
+# group for [services][x.desktop] _launch entries: no live component — skip.
+accel_set() { # file group key value -> rc 0 (live+persisted), 1 (fell back to file)
+    local file=$1 group=$2 key=$3 value=$4
+    local current=${value%%,*}      # current bindings (may contain \t alternates)
+    local rest=${value#*,}
+    local default=${rest%%,*}
+    local label=${rest#*,}
+    [[ -z "$label" || "$label" == "$rest" ]] && label="$key"
+
+    # service (.desktop) launch shortcuts have no kglobalaccel component
+    [[ "$group" == services* ]] && return 1
+
+    local -a comps=()
+    case "$group" in
+        kwin)          comps=("kwin" "KWin") ;;
+        plasmashell)   comps=("plasmashell" "Plasma") ;;
+        ksmserver)     comps=("ksmserver" "Session Management") ;;
+        kmix)          comps=("kmix" "Audio Volume") ;;
+        mediacontrol)  comps=("mediacontrol" "Media Controller") ;;
+        *) return 1 ;;
+    esac
+
+    local gv
+    gv=$(gv_keys "$current") || return 1
+
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.setForeignShortcutKeys \
+        "[\"${comps[0]}\",\"$key\",\"${comps[1]}\",\"$label\"]" "$gv" \
+        >/dev/null 2>&1 || return 1
+    return 0
+}
+
+# -----------------------------------------------------------------------------
 
 ENTRIES=(
 'kwinrc|NightColor|Active|true|Night Color enabled'
@@ -53,7 +162,7 @@ ENTRIES=(
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|Description|Window settings for zen|Rule: zen PiP (description)'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|above|true|Rule: zen PiP keep above'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|aboverule|3|Rule: zen PiP force above'
-'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|wmclass|zen|Rule: zen PiP wmclass'
+'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|wmclass|zen|Rule: zen PiP wmclass match'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|wmclassmatch|1|Rule: zen PiP wmclass match'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|title|Picture-in-Picture|Rule: zen PiP title'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|titlematch|1|Rule: zen PiP title match'
@@ -70,6 +179,8 @@ ENTRIES=(
 )
 
 applied=0
+live=0
+fellback=0
 for e in "${ENTRIES[@]}"; do
     IFS='|' read -r file group key value desc <<< "$e"
     cur=$(get_cur "$file" "$group" "$key")
@@ -88,13 +199,20 @@ for e in "${ENTRIES[@]}"; do
             *) [[ "$ans" == q* || "$ans" == Q* ]] && break; echo "  skipped"; continue ;;
         esac
     fi
-    set_val "$file" "$group" "$key" "$value"
+    if [[ "$file" == kglobalshortcutsrc ]] && accel_set "$file" "$group" "$key" "$value"; then
+        ((live++))
+    else
+        set_val "$file" "$group" "$key" "$value"
+        [[ "$file" == kglobalshortcutsrc ]] && ((fellback++))
+    fi
     ((applied++))
 done
 
 echo
-echo "Applied $applied setting(s)."
+echo "Applied $applied setting(s) ($live live via kglobalaccel, $fellback to file only)."
 if ((applied > 0)); then
     qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 && echo "KWin reconfigured."
-    echo "Shortcuts take effect on next login (kglobalaccel picks up kglobalshortcutsrc changes then)."
+    if ((fellback > 0)); then
+        echo "Note: file-only shortcuts (services/_launch, media keys) take effect at next login."
+    fi
 fi
