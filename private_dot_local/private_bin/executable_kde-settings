@@ -159,7 +159,6 @@ ENTRIES=(
 'kglobalshortcutsrc|services][org.kde.krunner.desktop|_launch|Search\tAlt+F2\tMeta+Space\tMeta+R|KRunner: Search/Alt+F2/Meta+Space/Meta+R'
 'kglobalshortcutsrc|services][org.kde.kwi.desktop|_launch|Ctrl+Alt+T|kwi (terminal) on Ctrl+Alt+T'
 'kglobalshortcutsrc|services][org.kde.konsole.desktop|_launch|none|Disable Konsole shortcut'
-'kglobalshortcutsrc|services][com.mitchellh.ghostty.desktop|_launch|none|Disable Ghostty shortcut'
 'kglobalshortcutsrc|services][org.kde.spectacle.desktop|RecordRegion|Meta+Shift+R|Spectacle record region: Meta+Shift+R'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|Description|Window settings for zen|Rule: zen PiP (description)'
 'kwinrulesrc|9d6b0429-e168-40f3-aa97-24cd1c720333|above|true|Rule: zen PiP keep above'
