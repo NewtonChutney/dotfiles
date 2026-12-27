@@ -155,6 +155,8 @@ ENTRIES=(
 'kglobalshortcutsrc|plasmashell|next activity|Meta+A,none,Walk through activities|Next activity: Meta+A'
 'kglobalshortcutsrc|plasmashell|previous activity|Meta+Shift+A,none,Walk through activities (Reverse)|Previous activity: Meta+Shift+A'
 'kglobalshortcutsrc|ksmserver|Log Out|Ctrl+Alt+Del\tMeta+F4,Ctrl+Alt+Del,Show Logout Screen|Logout screen: + Meta+F4'
+'kglobalshortcutsrc|plasmashell|activate application launcher|Meta\tAlt+F1,Meta\tAlt+F1,Activate Application Launcher|App launcher: bare Meta (and Alt+F1)'
+'kglobalshortcutsrc|services][org.kde.krunner.desktop|_launch|Search\tAlt+F2\tMeta+Space\tMeta+R|KRunner: Search/Alt+F2/Meta+Space/Meta+R'
 'kglobalshortcutsrc|services][org.kde.kwi.desktop|_launch|Ctrl+Alt+T|kwi (terminal) on Ctrl+Alt+T'
 'kglobalshortcutsrc|services][org.kde.konsole.desktop|_launch|none|Disable Konsole shortcut'
 'kglobalshortcutsrc|services][com.mitchellh.ghostty.desktop|_launch|none|Disable Ghostty shortcut'
