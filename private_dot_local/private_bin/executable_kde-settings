@@ -53,7 +53,7 @@ declare -A QT_KEY=(
     [PgUp]=0x01000016 [PgDown]=0x01000017 [F1]=0x01000030 [F2]=0x01000031
     [F3]=0x01000032 [F4]=0x01000033 [F5]=0x01000034 [F6]=0x01000035 [F7]=0x01000036
     [F8]=0x01000037 [F9]=0x01000038 [F10]=0x01000039 [F11]=0x0100003a [F12]=0x0100003b
-    [Space]=0x1000020 [Esc]=0x01000000 [Menu]=0x01000055 [Backquote]=0x60 [Tilde]=0x7e
+    [Space]=0x20 [Esc]=0x01000000 [Menu]=0x01000055 [Backquote]=0x60 [Tilde]=0x7e
     # KDE token aliases
     [Del]=0x01000007 [PgUp]=0x01000016 [PgDown]=0x01000017
     [Grave]=0x60 [Return]=0x01000004
