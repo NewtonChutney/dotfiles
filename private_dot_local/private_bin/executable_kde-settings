@@ -196,8 +196,9 @@ for e in "${ENTRIES[@]}"; do
         cur=${cur%%,*}
         value_current=${value%%,*}
         [[ "${value_current}" == *'\'* ]] && value_current=${value_current//\\t/$'\t'}
+        # raw file must contain the exact escaped line (a doubled \\t would still substring-match 	)
         raw_ok=0
-        grep -qF "${value%%,*}" "$HOME/.config/kglobalshortcutsrc" 2>/dev/null && raw_ok=1
+        grep -qxF "_launch=${value%%,*}" <(sed -n "/^\[services\]\[${group#*][}\]/,/^\[/p" "$HOME/.config/kglobalshortcutsrc" 2>/dev/null) 2>/dev/null && raw_ok=1
         if [[ "$cur" == "$value_current" && $raw_ok -eq 1 ]]; then
             echo "✓ $desc — already set"
             continue
