@@ -1,4 +1,5 @@
-{{ if has "pi" .roles -}}
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "pi.tailscale" -}}
 #!/bin/sh
 # Install tailscale cert renewal timer (twice monthly: 1st & 16th) + AdGuardHome restart-on-renew.
 # run_onchange: re-runs if the embedded units change.

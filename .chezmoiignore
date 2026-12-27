@@ -23,17 +23,22 @@ root_
 .config/zellij/config.kdl.bak
 .config/zellij/config.kdl.bak.1
 
-{{- if not (has "pi" .roles) }}
-{{ end -}}
-{{- if not (has "editors" .roles) }}
-.config/helix
-.config/yazi
-.config/zellij
-{{- end }}
-{{- if not (has "base" .roles) }}
+{{- $active := includeTemplate "roles.gotmpl" . | fromJson }}
+{{- if not (hasKey $active "shell.fish") }}
 .config/fish
+{{- end }}
+{{- if not (hasKey $active "shell.starship") }}
 .config/starship.toml
 {{- end }}
-{{- if not (has "kde-dev" .roles) }}
+{{- if not (hasKey $active "tools.hx") }}
+.config/helix
+{{- end }}
+{{- if not (hasKey $active "tools.yazi") }}
+.config/yazi
+{{- end }}
+{{- if not (hasKey $active "tools.zellij") }}
+.config/zellij
+{{- end }}
+{{- if not (hasKey $active "kde.plasma") }}
 .local/bin/kde-settings
 {{- end }}

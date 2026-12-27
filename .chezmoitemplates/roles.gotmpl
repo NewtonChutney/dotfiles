@@ -1,0 +1,59 @@
+{{- /* Role registry: single source of truth.
+
+  Usage at the top of any role-gated template:
+      {{ $active := include "roles.gotmpl" . }}
+      {{ if hasKey $active "tools.hx" }}...{{ end }}
+
+  Membership: a role is active when .roles lists it directly OR lists its
+  group parent — "tools.hx" is active when roles contains "tools.hx" or
+  "tools". Old flat names (base, editors, dev, pi, kde-dev) are aliased
+  into the new groups so existing chezmoi.toml configs keep working.
+
+  Groups: shell (fish, starship, ripgrep, fd, fzf, zoxide, htop),
+          tools (hx, lazygit, yazi, zellij),
+          pi   (git, curl, tailscale),
+          kde  (plasma).
+*/ -}}
+{{- $active := dict -}}
+{{- $roles := .roles -}}
+{{- $groups := dict
+    "shell.fish"      "shell"
+    "shell.starship"  "shell"
+    "shell.ripgrep"   "shell"
+    "shell.fd"        "shell"
+    "shell.fzf"       "shell"
+    "shell.zoxide"    "shell"
+    "shell.htop"      "shell"
+    "tools.hx"        "tools"
+    "tools.lazygit"   "tools"
+    "tools.yazi"      "tools"
+    "tools.zellij"    "tools"
+    "pi.git"          "pi"
+    "pi.curl"         "pi"
+    "pi.tailscale"    "pi"
+    "kde.plasma"      "kde"
+-}}
+{{- range $k, $v := $groups -}}
+{{- if or (has $k $roles) (has $v $roles) -}}
+{{- $_ := set $active $k "true" -}}
+{{- end -}}
+{{- end -}}
+{{- /* legacy aliases: base->shell.*, editors->tools.*, dev->shell cli, kde-dev->kde.plasma */ -}}
+{{- if or (has "base" $roles) (has "shell" $roles) -}}
+{{- $_ := set $active "shell.fish" "true" -}}
+{{- $_ := set $active "shell.starship" "true" -}}
+{{- end -}}
+{{- if has "dev" $roles -}}
+{{- range $k, $v := dict "shell.ripgrep" "shell" "shell.fd" "shell" "shell.fzf" "shell" "shell.zoxide" "shell" "shell.htop" "shell" -}}
+{{- $_ := set $active $k "true" -}}
+{{- end -}}
+{{- end -}}
+{{- if has "editors" $roles -}}
+{{- range $k, $v := dict "tools.hx" "tools" "tools.lazygit" "tools" "tools.yazi" "tools" "tools.zellij" "tools" -}}
+{{- $_ := set $active $k "true" -}}
+{{- end -}}
+{{- end -}}
+{{- if has "kde-dev" $roles -}}
+{{- $_ := set $active "kde.plasma" "true" -}}
+{{- end -}}
+{{- $active | toJson -}}

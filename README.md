@@ -7,7 +7,7 @@ per-device branches.
 
 ```sh
 sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply <repo-url>
-# multichoice prompt: base / editors / dev / pi
+# multichoice prompt: shell / tools / pi / kde (or individual: shell.fish, tools.hx, ...)
 ```
 
 ## Unattended (e.g. Pi firstboot)
@@ -18,20 +18,25 @@ Pre-seed the role, then init:
 mkdir -p ~/.config/chezmoi
 cat > ~/.config/chezmoi/chezmoi.toml <<'EOF'
 [data]
-roles = ["base", "editors", "pi"]
+roles = ["shell", "tools", "pi", "kde"]
 EOF
 ~/.local/bin/chezmoi init --apply <repo-url>
 ```
 
 ## Roles
 
-| role | packages | configs |
-|---|---|---|
-| base | fish, starship | fish/, starship.toml |
-| editors | helix, yazi, zellij, lazygit | helix/ (user + root), yazi/, zellij/ |
-| dev | rg, fd, fzf, zoxide, htop, bottom | — |
-| pi | tailscale, git, curl | root hx config via run_once script |
-| kde-dev | — (KDE Plasma built-ins) | kde-settings: per-key KDE customizations (kwin, shortcuts, window rules), interactive y/N apply |
+Groups (select a group = all members) or individual roles (`group.member`):
+
+| group | member roles | packages | configs |
+|---|---|---|---|
+| shell | shell.fish, shell.starship, shell.ripgrep, shell.fd, shell.fzf, shell.zoxide, shell.htop | fish, starship*, rg, fd, fzf, zoxide, htop | fish/, starship.toml |
+| tools | tools.hx, tools.lazygit, tools.yazi, tools.zellij | helix, lazygit, yazi*, zellij* | helix/ (user + root), yazi/, zellij/ |
+| pi | pi.git, pi.curl, pi.tailscale | git, curl, tailscale | tailscale sysctl/cert, pwm-fan (Pi hardware) |
+| kde | kde.plasma | — (KDE Plasma built-ins) | kde-settings: per-key KDE customizations (kwin, shortcuts, window rules), interactive y/N apply |
+
+\* starship: upstream install (not in Fedora repos); yazi: dnf or upstream .deb; zellij: upstream tarball.
+
+Legacy role names (base, editors, dev, pi, kde-dev) still work — they map onto the groups above.
 
 ## Pushing changes back
 

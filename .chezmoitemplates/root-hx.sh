@@ -1,7 +1,8 @@
 {{/* Root's helix config installer. run_onchange: re-runs whenever the
       embedded configs change, so root's hx always mirrors the user's.
       chezmoi runs this as the invoking user; sudo for the root writes. */ -}}
-{{ if has "editors" .roles -}}
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "tools.hx" -}}
 #!/bin/sh
 set -eu
 if [ "$(id -u)" -eq 0 ]; then

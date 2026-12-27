@@ -2,9 +2,9 @@
        with [data] roles = [...] and this template is skipped by chezmoi. */ -}}
 {{- $roles := list -}}
 {{- if stdinIsATTY -}}
-{{- $choices := list "base" "editors" "dev" "pi" "kde-dev" -}}
+{{- $choices := list "shell" "tools" "pi" "kde" -}}
 {{- if not (hasKey . "roles") -}}
-{{- $roles = promptMultichoiceOnce . "roles" "Which roles to apply?" $choices -}}
+{{- $roles = promptMultichoiceOnce . "roles" "Which roles to apply? (groups; individual: shell.fish, tools.hx, ...)" $choices -}}
 {{- else -}}
 {{- $roles = .roles -}}
 {{- end -}}

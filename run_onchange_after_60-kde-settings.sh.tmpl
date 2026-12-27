@@ -1,17 +1,18 @@
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "kde.plasma" -}}
 #!/bin/sh
-{{ if has "kde-dev" .roles -}}
 # Runs after files are applied: kde-settings is now in ~/.local/bin.
 # Interactive per-key confirmation; -y applies all without prompts.
 # chezmoi re-runs this only when the script's *content* changes (run_onchange),
 # which is what we want: new ENTRIES in kde-settings do not force a re-run, so
 # run kde-settings manually after pulling changes.
 if ! command -v kwriteconfig6 >/dev/null 2>&1; then
-    echo "kde-dev: kwriteconfig6 not found — is this a KDE Plasma machine?" >&2
+    echo "kde: kwriteconfig6 not found — is this a KDE Plasma machine?" >&2
     exit 0
 fi
 if [ -t 0 ]; then
     "$HOME/.local/bin/kde-settings"
 else
-    echo "kde-dev: non-interactive shell, skipping KDE settings (run ~/.local/bin/kde-settings yourself)" >&2
+    echo "kde: non-interactive shell, skipping KDE settings (run ~/.local/bin/kde-settings yourself)" >&2
 fi
 {{- end -}}

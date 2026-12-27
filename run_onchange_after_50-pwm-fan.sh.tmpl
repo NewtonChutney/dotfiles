@@ -1,3 +1,4 @@
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
 {{ if has "pi" .roles -}}
 #!/bin/sh
 # Install PWM fan controller (system unit, root; /sys/class/pwm is root-owned).

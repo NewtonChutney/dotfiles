@@ -1,28 +1,68 @@
-#!/bin/sh
-
 {{- /*
   Packages per role. apt for Debian (Pi), dnf for Fedora.
   Weak deps: dnf5/dnf4 default to install_weak_deps=True; set explicitly so
   a machine-level override never strips them.
   Upstream binaries for what the distro repos don't carry.
 */ -}}
-{{- $base := list "fish" "starship" -}}
-{{- $dev := list "ripgrep" "fd-find" "fzf" "zoxide" "htop" -}}
-{{- $pi := list "git" "curl" -}}
-{{- $common := list -}}
-{{- if has "base" .roles }}{{ $common = concat $common $base }}{{ end -}}
-{{- if has "dev" .roles }}{{ $common = concat $common $dev }}{{ end -}}
-{{- if has "pi" .roles }}{{ $common = concat $common $pi }}{{ end -}}
-{{- $apt := $common -}}
-{{- /* starship: in Debian repos but NOT Fedora (removed ~F37); dnf branch installs it upstream below */ -}}
-{{- $dnf := $common -}}
-{{- if has "base" .roles }}{{ $dnf = without $dnf "starship" }}{{ end -}}
-{{- if has "pi" .roles }}{{ $dnf = concat $dnf (list "tailscale") }}{{ end -}}
-{{- if has "editors" .roles -}}
+#!/bin/sh
+{{- $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{- $apt := list -}}
+{{- $dnf := list -}}
+{{- if hasKey $active "shell.fish" -}}
+{{- $apt = concat $apt (list "fish") -}}
+{{- $dnf = concat $dnf (list "fish") -}}
+{{- end -}}
+{{- if hasKey $active "shell.starship" -}}
+{{- $apt = concat $apt (list "starship") -}}
+{{- /* dnf: starship NOT in Fedora repos (removed ~F37); upstream install below */ -}}
+{{- end -}}
+{{- if hasKey $active "shell.ripgrep" -}}
+{{- $apt = concat $apt (list "ripgrep") -}}
+{{- $dnf = concat $dnf (list "ripgrep") -}}
+{{- end -}}
+{{- if hasKey $active "shell.fd" -}}
+{{- $apt = concat $apt (list "fd-find") -}}
+{{- $dnf = concat $dnf (list "fd-find") -}}
+{{- end -}}
+{{- if hasKey $active "shell.fzf" -}}
+{{- $apt = concat $apt (list "fzf") -}}
+{{- $dnf = concat $dnf (list "fzf") -}}
+{{- end -}}
+{{- if hasKey $active "shell.zoxide" -}}
+{{- $apt = concat $apt (list "zoxide") -}}
+{{- $dnf = concat $dnf (list "zoxide") -}}
+{{- end -}}
+{{- if hasKey $active "shell.htop" -}}
+{{- $apt = concat $apt (list "htop") -}}
+{{- $dnf = concat $dnf (list "htop") -}}
+{{- end -}}
+{{- if hasKey $active "pi.git" -}}
+{{- $apt = concat $apt (list "git") -}}
+{{- $dnf = concat $dnf (list "git") -}}
+{{- end -}}
+{{- if hasKey $active "pi.curl" -}}
+{{- $apt = concat $apt (list "curl") -}}
+{{- $dnf = concat $dnf (list "curl") -}}
+{{- end -}}
+{{- if hasKey $active "pi.tailscale" -}}
+{{- $apt = concat $apt (list "tailscale") -}}
+{{- /* dnf: tailscale in Fedora repos */ -}}
+{{- $dnf = concat $dnf (list "tailscale") -}}
+{{- end -}}
+{{- if hasKey $active "tools.hx" -}}
 {{- /* Debian ships helix as 'hx', Fedora as 'helix' (same binary) */ -}}
-{{- $apt = concat $apt (list "lazygit" "hx") -}}
-{{- $dnf = concat $dnf (list "lazygit" "helix") -}}
-{{- end }}
+{{- $apt = concat $apt (list "hx") -}}
+{{- $dnf = concat $dnf (list "helix") -}}
+{{- end -}}
+{{- if hasKey $active "tools.lazygit" -}}
+{{- $apt = concat $apt (list "lazygit") -}}
+{{- $dnf = concat $dnf (list "lazygit") -}}
+{{- end -}}
+{{- if hasKey $active "tools.yazi" -}}
+{{- /* apt: handled via upstream .deb below; dnf: package exists */ -}}
+{{- $dnf = concat $dnf (list "yazi") -}}
+{{- end -}}
+{{- /* tools.zellij: upstream tarball on both distros */}}
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
 else
@@ -52,37 +92,42 @@ none)
     echo "No apt/dnf; install manually: {{ $dnf | join " " }}" >&2
     ;;
 esac
-{{ if has "base" .roles -}}
-{{/* starship upstream install (Fedora has no starship package; harmless on Debian if apt already installed it) */ -}}
+{{ if hasKey $active "shell.starship" -}}
+{{/* starship upstream install (Fedora has no starship package; harmless no-op where apt provides it) */ -}}
 command -v starship >/dev/null 2>&1 || {
     echo "installing starship from upstream..."
     curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$BIN" \
         || echo "starship install failed" >&2
 }
 {{- end }}
-{{ if has "editors" .roles -}}
-{{/* yazi + zellij: upstream if missing from the distro */ -}}
-ARCH=$(uname -m)
-case "$ARCH" in
-    aarch64) UP_ARCH=aarch64 ;;
-    x86_64)  UP_ARCH=x86_64 ;;
-    *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
-esac
-
+{{ if hasKey $active "tools.yazi" -}}
 command -v yazi >/dev/null 2>&1 || {
     if [ "$PM" = apt ]; then
+        ARCH=$(uname -m)
+        case "$ARCH" in
+            aarch64) UP_ARCH=aarch64 ;;
+            x86_64)  UP_ARCH=x86_64 ;;
+            *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
+        esac
         URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
             | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.deb" | head -1)
         [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.deb \
             && $SUDO dpkg -i /tmp/yazi.deb \
             && rm -f /tmp/yazi.deb || echo "yazi install failed" >&2
     elif [ "$PM" = dnf ]; then
-        $SUDO dnf --setopt=install_weak_deps=True install -y yazi \
-            || echo "yazi not in dnf repos; install manually" >&2
+        : # already in the dnf install list
     fi
 }
+{{- end }}
+{{ if hasKey $active "tools.zellij" -}}
 command -v zellij >/dev/null 2>&1 || {
     echo "installing zellij from upstream..."
+    ARCH=$(uname -m)
+    case "$ARCH" in
+        aarch64) UP_ARCH=aarch64 ;;
+        x86_64)  UP_ARCH=x86_64 ;;
+        *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
+    esac
     URL=$(curl -fsSL https://api.github.com/repos/zellij-org/zellij/releases/latest \
         | grep -o "https://[^\"]*zellij-${UP_ARCH}-unknown-linux-musl.tar.gz" | head -1)
     [ -n "$URL" ] && curl -fsSL "$URL" | tar -xz -C /tmp \
@@ -90,7 +135,7 @@ command -v zellij >/dev/null 2>&1 || {
         && rm -f /tmp/zellij || echo "zellij install failed" >&2
 }
 {{- end }}
-{{ if has "pi" .roles -}}
+{{ if hasKey $active "pi.tailscale" -}}
 if ! command -v tailscale >/dev/null 2>&1; then
     if [ "$PM" = apt ]; then
         curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.asc | $SUDO tee /usr/share/keyrings/tailscale-keyring.gpg >/dev/null
@@ -99,7 +144,7 @@ if ! command -v tailscale >/dev/null 2>&1; then
             | $SUDO tee /etc/apt/sources.list.d/tailscale.list >/dev/null
         $SUDO apt-get update -qq && $SUDO apt-get install -y tailscale
     fi
-    # dnf: tailscale is in the role list above; Fedora repos carry it
+    # dnf: tailscale is in the dnf install list above; Fedora repos carry it
 fi
 {{- end }}
 echo "packages done"

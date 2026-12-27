@@ -1,4 +1,5 @@
-{{ if has "pi" .roles -}}
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "pi.tailscale" -}}
 #!/bin/sh
 # Install sysctl settings for tailscale relay features (exit node/subnet router).
 # run_onchange: re-runs if the embedded config changes.
