@@ -1,0 +1,33 @@
+{{- /*
+  Kwi terminal (Flathub flatpak) for the kde role.
+  run_onchange: re-runs only when this script's content changes.
+  Idempotent: flatpak install is skipped if org.kde.kwi is already present.
+*/ -}}
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "kde.plasma" -}}
+#!/bin/sh
+set -eu
+if ! command -v flatpak >/dev/null 2>&1; then
+    echo "kde: flatpak not installed — install it first (dnf install flatpak / apt install flatpak)" >&2
+    exit 0
+fi
+SUDO=""
+[ "$(id -u)" -ne 0 ] && SUDO="sudo"
+# flathub remote (system, fall back to user)
+if ! flatpak remotes 2>/dev/null | grep -q '^flathub'; then
+    echo "kde: adding flathub remote..."
+    $SUDO flatpak remote-add --if-not-exists flathub \
+        https://flathub.org/repo/flathub.flatpakrepo \
+        || flatpak remote-add --if-not-exists --user flathub \
+        https://flathub.org/repo/flathub.flatpakrepo
+fi
+# install kwi (system if we can sudo, else user)
+if flatpak info org.kde.kwi >/dev/null 2>&1; then
+    echo "kde: kwi already installed"
+else
+    echo "kde: installing org.kde.kwi from flathub..."
+    $SUDO flatpak install -y --system flathub org.kde.kwi \
+        || flatpak install -y --user flathub org.kde.kwi
+fi
+echo "kde: kwi done"
+{{- end -}}
