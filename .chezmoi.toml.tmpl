@@ -1,13 +1,18 @@
 {{- /* Interactive first-run config. Unattended installs pre-write chezmoi.toml
        with [data] roles = [...] and this template is skipped by chezmoi. */ -}}
+{{- $roles := list -}}
 {{- if stdinIsATTY -}}
 {{- $choices := list "base" "editors" "dev" "pi" "kde-dev" -}}
-{{- if not .roles -}}
-{{- $roles := promptMultichoiceOnce . "roles" "Which roles to apply?" $choices -}}
+{{- if not (hasKey . "roles") -}}
+{{- $roles = promptMultichoiceOnce . "roles" "Which roles to apply?" $choices -}}
+{{- else -}}
+{{- $roles = .roles -}}
 {{- end -}}
-{{- else if not .roles -}}
+{{- else if not (hasKey . "roles") -}}
 {{- fail "No roles configured. Pre-write [data] roles in chezmoi.toml or run interactively." -}}
+{{- else -}}
+{{- $roles = .roles -}}
 {{- end -}}
 
 [data]
-roles = {{ .roles | toJson }}
+roles = {{ $roles | toJson }}
