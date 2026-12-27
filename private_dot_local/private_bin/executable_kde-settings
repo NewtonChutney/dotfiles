@@ -184,9 +184,17 @@ fellback=0
 for e in "${ENTRIES[@]}"; do
     IFS='|' read -r file group key value desc <<< "$e"
     cur=$(get_cur "$file" "$group" "$key")
-    # kreadconfig unescapes 	 to real tabs; entries carry literal \t. Normalize for comparison.
-    if [[ "$file" == kglobalshortcutsrc ]]; then
-        [[ "$cur" == *$'\t'* ]] && value=${value//\\t/$'\t'}
+    # kglobalshortcutsrc format is current,default,label. The daemon's default
+    # column (second) is baked in and can differ from our entry; compare CURRENT
+    # column only. kreadconfig unescapes \t to real tabs; entries carry literal \t.
+    if [[ "$file" == kglobalshortcutsrc && "$cur" == *,* ]]; then
+        cur=${cur%%,*}
+        value_current=${value%%,*}
+        [[ "${value_current}" == *'\\'* ]] && value_current=${value_current//\\t/$'\t'}
+        if [[ "$cur" == "$value_current" ]]; then
+            echo "✓ $desc — already set"
+            continue
+        fi
     fi
     if [[ "$cur" == "$value" ]]; then
         echo "✓ $desc — already set"
