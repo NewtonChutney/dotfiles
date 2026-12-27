@@ -1,19 +1,27 @@
 #!/bin/sh
 
 {{- /*
-  Packages per role. Run by chezmoi before applying files.
-  apt for what Debian provides; upstream binaries for the rest (arm64/amd64).
+  Packages per role. apt for Debian (Pi), dnf for Fedora.
+  Weak deps: dnf5/dnf4 default to install_weak_deps=True; set explicitly so
+  a machine-level override never strips them.
+  Upstream binaries for what the distro repos don't carry.
 */ -}}
 {{- $base := list "fish" "starship" -}}
 {{- $dev := list "ripgrep" "fd-find" "fzf" "zoxide" "htop" -}}
 {{- $pi := list "git" "curl" -}}
-{{- $pkgs := list -}}
-{{- if has "base" .roles }}{{ $pkgs = concat $pkgs $base }}{{ end -}}
-{{- if has "dev" .roles }}{{ $pkgs = concat $pkgs $dev }}{{ end -}}
-{{- if has "pi" .roles }}{{ $pkgs = concat $pkgs $pi }}{{ end -}}
-{{ if has "editors" .roles -}}
-{{/* lazygit + hx are in apt (Debian ships helix as 'hx'); yazi/zellij from upstream below */ -}}
-{{- $pkgs = concat $pkgs (list "lazygit" "hx") -}}
+{{- $common := list -}}
+{{- if has "base" .roles }}{{ $common = concat $common $base }}{{ end -}}
+{{- if has "dev" .roles }}{{ $common = concat $common $dev }}{{ end -}}
+{{- if has "pi" .roles }}{{ $common = concat $common $pi }}{{ end -}}
+{{- $apt := $common -}}
+{{- /* starship: in Debian repos but NOT Fedora (removed ~F37); dnf branch installs it upstream below */ -}}
+{{- $dnf := $common -}}
+{{- if has "base" .roles }}{{ $dnf = without $dnf "starship" }}{{ end -}}
+{{- if has "pi" .roles }}{{ $dnf = concat $dnf (list "tailscale") }}{{ end -}}
+{{- if has "editors" .roles -}}
+{{- /* Debian ships helix as 'hx', Fedora as 'helix' (same binary) */ -}}
+{{- $apt = concat $apt (list "lazygit" "hx") -}}
+{{- $dnf = concat $dnf (list "lazygit" "helix") -}}
 {{- end }}
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
@@ -25,13 +33,35 @@ mkdir -p "$BIN"
 
 echo "Installing packages for roles: {{ .roles | join ", " }}"
 if command -v apt-get >/dev/null 2>&1; then
-    $SUDO apt-get update -qq
-    $SUDO apt-get install -y {{ $pkgs | join " " }}
+    PM=apt
+elif command -v dnf >/dev/null 2>&1; then
+    PM=dnf
 else
-    echo "No apt-get; install manually: {{ $pkgs | join " " }}" >&2
+    PM=none
 fi
+
+case "$PM" in
+apt)
+    $SUDO apt-get update -qq
+    $SUDO apt-get install -y {{ $apt | join " " }}
+    ;;
+dnf)
+    $SUDO dnf --setopt=install_weak_deps=True install -y {{ $dnf | join " " }}
+    ;;
+none)
+    echo "No apt/dnf; install manually: {{ $dnf | join " " }}" >&2
+    ;;
+esac
+{{ if has "base" .roles -}}
+{{/* starship upstream install (Fedora has no starship package; harmless on Debian if apt already installed it) */ -}}
+command -v starship >/dev/null 2>&1 || {
+    echo "installing starship from upstream..."
+    curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$BIN" \
+        || echo "starship install failed" >&2
+}
+{{- end }}
 {{ if has "editors" .roles -}}
-{{/* helix, yazi, zellij: not in Debian main; install from upstream releases */ -}}
+{{/* yazi + zellij: upstream if missing from the distro */ -}}
 ARCH=$(uname -m)
 case "$ARCH" in
     aarch64) UP_ARCH=aarch64 ;;
@@ -39,16 +69,17 @@ case "$ARCH" in
     *) echo "unsupported arch $ARCH" >&2; exit 1 ;;
 esac
 
-if ! dpkg -s hx >/dev/null 2>&1; then
-    echo "hx not from apt (unsupported distro?); skipping upstream helix install" >&2
-fi
 command -v yazi >/dev/null 2>&1 || {
-    echo "installing yazi from upstream..."
-    URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
-        | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.deb" | head -1)
-    [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.deb \
-        && $SUDO dpkg -i /tmp/yazi.deb \
-        && rm -f /tmp/yazi.deb || echo "yazi install failed" >&2
+    if [ "$PM" = apt ]; then
+        URL=$(curl -fsSL https://api.github.com/repos/sxyazi/yazi/releases/latest \
+            | grep -o "https://[^\"]*yazi-${UP_ARCH}-unknown-linux-gnu.deb" | head -1)
+        [ -n "$URL" ] && curl -fsSL "$URL" -o /tmp/yazi.deb \
+            && $SUDO dpkg -i /tmp/yazi.deb \
+            && rm -f /tmp/yazi.deb || echo "yazi install failed" >&2
+    elif [ "$PM" = dnf ]; then
+        $SUDO dnf --setopt=install_weak_deps=True install -y yazi \
+            || echo "yazi not in dnf repos; install manually" >&2
+    fi
 }
 command -v zellij >/dev/null 2>&1 || {
     echo "installing zellij from upstream..."
@@ -60,13 +91,15 @@ command -v zellij >/dev/null 2>&1 || {
 }
 {{- end }}
 {{ if has "pi" .roles -}}
-{{/* tailscale: official apt repo */ -}}
 if ! command -v tailscale >/dev/null 2>&1; then
-    curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.asc | $SUDO tee /usr/share/keyrings/tailscale-keyring.gpg >/dev/null
-    $SUDO chmod 644 /usr/share/keyrings/tailscale-keyring.gpg
-    echo "deb [signed-by=/usr/share/keyrings/tailscale-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main" \
-        | $SUDO tee /etc/apt/sources.list.d/tailscale.list >/dev/null
-    $SUDO apt-get update -qq && $SUDO apt-get install -y tailscale
+    if [ "$PM" = apt ]; then
+        curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.asc | $SUDO tee /usr/share/keyrings/tailscale-keyring.gpg >/dev/null
+        $SUDO chmod 644 /usr/share/keyrings/tailscale-keyring.gpg
+        echo "deb [signed-by=/usr/share/keyrings/tailscale-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main" \
+            | $SUDO tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+        $SUDO apt-get update -qq && $SUDO apt-get install -y tailscale
+    fi
+    # dnf: tailscale is in the role list above; Fedora repos carry it
 fi
 {{- end }}
 echo "packages done"
