@@ -9,7 +9,7 @@
 {{- $groups := promptMultichoice "Which groups? (enter = none)" (list "shell" "tools" "pi" "kde") -}}
 {{- range $_, $g := $groups -}}
 {{- if eq $g "shell" -}}
-{{- $sub := promptMultichoice "shell: (enter = all)" (list "shell.prompt" "shell.fish" "shell.starship" "shell.cli" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop") -}}
+{{- $sub := promptMultichoice "shell: (enter = all)" (list "shell.fish" "shell.starship" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop") -}}
 {{- if not $sub -}}{{- $roles = concat $roles (list "shell") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
 {{- else if eq $g "tools" -}}
 {{- $sub := promptMultichoice "tools: (enter = all)" (list "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij") -}}

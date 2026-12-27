@@ -5,9 +5,8 @@
       {{ if hasKey $active "tools.hx" }}...{{ end }}
 
   Hierarchy (any level selectable; selecting a parent selects all descendants):
-      shell > shell.prompt > shell.fish, shell.starship
-            > shell.cli    > shell.ripgrep, shell.fd, shell.fzf,
-                               shell.zoxide, shell.htop
+      shell > shell.fish, shell.starship, shell.ripgrep, shell.fd,
+              shell.fzf, shell.zoxide, shell.htop  (flat, no subgroups)
       tools > tools.hx, tools.lazygit, tools.yazi, tools.zellij
       pi    > pi.git, pi.curl, pi.tailscale
       kde   > kde.plasma
@@ -20,9 +19,7 @@
   includeTemplate | fromJson.
 */ -}}
 {{- $descendants := dict
-    "shell"         (list "shell.prompt" "shell.cli" "shell.fish" "shell.starship" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop")
-    "shell.prompt"  (list "shell.fish" "shell.starship")
-    "shell.cli"     (list "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop")
+    "shell"         (list "shell.fish" "shell.starship" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop")
     "tools"         (list "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij")
     "pi"            (list "pi.git" "pi.curl" "pi.tailscale")
     "kde"           (list "kde.plasma")
@@ -35,19 +32,18 @@
 {{- $_ := set $active $k "true" -}}
 {{- end -}}
 {{- end -}}
-{{- /* legacy aliases */ -}}
+{{- /* legacy aliases: map old flat names straight to member roles */ -}}
 {{- $roles := .roles -}}
-{{- range $_, $legacy := list
-    (list "base" "shell.prompt")
-    (list "dev" "shell.cli")
-    (list "editors" "tools")
-    (list "kde-dev" "kde.plasma")
+{{- $legacyMembers := dict
+    "base"    (list "shell.fish" "shell.starship")
+    "dev"     (list "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop")
+    "editors" (list "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij")
+    "kde-dev" (list "kde.plasma")
 -}}
-{{- if has (index $legacy 0) $roles -}}
-{{- $_ := set $active (index $legacy 1) "true" -}}
-{{- $kids := index $descendants (index $legacy 1) -}}
-{{- range $_, $k := $kids -}}
-{{- $_ := set $active $k "true" -}}
+{{- range $name, $members := $legacyMembers -}}
+{{- if has $name $roles -}}
+{{- range $_, $m := $members -}}
+{{- $_ := set $active $m "true" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
