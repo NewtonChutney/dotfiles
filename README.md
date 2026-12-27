@@ -31,6 +31,7 @@ EOF
 | editors | helix, yazi, zellij, lazygit | helix/ (user + root), yazi/, zellij/ |
 | dev | rg, fd, fzf, zoxide, htop, bottom | — |
 | pi | tailscale, git, curl | root hx config via run_once script |
+| kde-dev | — (KDE Plasma built-ins) | kde-settings: per-key KDE customizations (kwin, shortcuts, window rules), interactive y/N apply |
 
 ## Pushing changes back
 

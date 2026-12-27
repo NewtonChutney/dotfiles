@@ -34,3 +34,6 @@ root_
 .config/fish
 .config/starship.toml
 {{- end }}
+{{- if not (has "kde-dev" .roles) }}
+.local/bin/kde-settings
+{{- end }}
