@@ -1,7 +1,7 @@
 {{/* Root's helix config installer. run_onchange: re-runs whenever the
       embedded configs change, so root's hx always mirrors the user's.
       chezmoi runs this as the invoking user; sudo for the root writes. */ -}}
-{{ if has "pi" .roles -}}
+{{ if has "editors" .roles -}}
 #!/bin/sh
 set -eu
 if [ "$(id -u)" -eq 0 ]; then
