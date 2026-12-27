@@ -196,7 +196,9 @@ for e in "${ENTRIES[@]}"; do
         cur=${cur%%,*}
         value_current=${value%%,*}
         [[ "${value_current}" == *'\'* ]] && value_current=${value_current//\\t/$'\t'}
-        if [[ "$cur" == "$value_current" ]]; then
+        raw_ok=0
+        grep -qF "${value%%,*}" "$HOME/.config/kglobalshortcutsrc" 2>/dev/null && raw_ok=1
+        if [[ "$cur" == "$value_current" && $raw_ok -eq 1 ]]; then
             echo "✓ $desc — already set"
             continue
         fi
