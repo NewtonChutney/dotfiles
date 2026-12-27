@@ -118,8 +118,23 @@ accel_set() { # file group key value -> rc 0 (live+persisted), 1 (fell back to f
     local label=${rest#*,}
     [[ -z "$label" || "$label" == "$rest" ]] && label="$key"
 
-    # service (.desktop) launch shortcuts have no kglobalaccel component
-    [[ "$group" == services* ]] && return 1
+    # service (.desktop) launch shortcuts DO have a kglobalaccel component:
+    # the bare desktop-file name, action _launch (verified via actionList on a live session).
+    if [[ "$group" == services* ]]; then
+        local app=${group#*][}
+        app=${app%.desktop}
+        # only register if the desktop file exists (kglobalaccel components are per app)
+        if ! ls /usr/share/applications/"$app".desktop ~/.local/share/applications/"$app".desktop             /var/lib/flatpak/exports/share/applications/"$app".desktop >/dev/null 2>&1; then
+            return 1
+        fi
+        local gv_launch
+        gv_launch=$(gv_keys "$current") || return 1
+        gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.setForeignShortcutKeys \
+            "[\"$app\",\"_launch\",\"$app\",\"$app\"]" "$gv_launch" \
+            >/dev/null 2>&1 || return 1
+        return 0
+    fi
 
     local -a comps=()
     case "$group" in
