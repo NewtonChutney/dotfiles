@@ -1,15 +1,27 @@
 {{- /* Interactive first-run config. Unattended installs pre-write chezmoi.toml
-       with [data] roles = [...] and this template is skipped by chezmoi. */ -}}
+       with [data] roles = [...] and this template is skipped by chezmoi.
+
+       Hierarchical wizard: pick groups first, then refine each picked group
+       in its own submenu. Enter = accept group as-is (all members). */ -}}
 {{- $roles := list -}}
 {{- if stdinIsATTY -}}
-{{- $choices := list
-    "shell" "shell.prompt" "shell.fish" "shell.starship" "shell.cli" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop"
-    "tools" "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij"
-    "pi" "pi.git" "pi.curl" "pi.tailscale"
-    "kde" "kde.plasma"
--}}
 {{- if not (hasKey . "roles") -}}
-{{- $roles = promptMultichoiceOnce . "roles" "Which roles to apply? (group = all members; or pick individuals)" $choices -}}
+{{- $groups := promptMultichoice "Which groups? (enter = none)" (list "shell" "tools" "pi" "kde") -}}
+{{- range $_, $g := $groups -}}
+{{- if eq $g "shell" -}}
+{{- $sub := promptMultichoice "shell: (enter = all)" (list "shell.prompt" "shell.fish" "shell.starship" "shell.cli" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop") -}}
+{{- if not $sub -}}{{- $roles = concat $roles (list "shell") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
+{{- else if eq $g "tools" -}}
+{{- $sub := promptMultichoice "tools: (enter = all)" (list "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij") -}}
+{{- if not $sub -}}{{- $roles = concat $roles (list "tools") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
+{{- else if eq $g "pi" -}}
+{{- $sub := promptMultichoice "pi: (enter = all)" (list "pi.git" "pi.curl" "pi.tailscale") -}}
+{{- if not $sub -}}{{- $roles = concat $roles (list "pi") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
+{{- else if eq $g "kde" -}}
+{{- $sub := promptMultichoice "kde: (enter = all)" (list "kde.plasma") -}}
+{{- if not $sub -}}{{- $roles = concat $roles (list "kde") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- else -}}
 {{- $roles = .roles -}}
 {{- end -}}
