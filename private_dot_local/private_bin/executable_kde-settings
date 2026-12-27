@@ -190,7 +190,7 @@ for e in "${ENTRIES[@]}"; do
     if [[ "$file" == kglobalshortcutsrc && "$cur" == *,* ]]; then
         cur=${cur%%,*}
         value_current=${value%%,*}
-        [[ "${value_current}" == *'\\'* ]] && value_current=${value_current//\\t/$'\t'}
+        [[ "${value_current}" == *'\'* ]] && value_current=${value_current//\\t/$'\t'}
         if [[ "$cur" == "$value_current" ]]; then
             echo "✓ $desc — already set"
             continue
