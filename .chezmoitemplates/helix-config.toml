@@ -44,7 +44,10 @@ B = "extend_prev_word_start"
 [keys.normal.space]
 "F" = "file_picker_in_current_buffer_directory"
 "q" = ":quit!"
+":" = ":config-open"
 
 [keys.insert]
+"C-a" = "select_all"
 "C-c" = "toggle_comments"
 "C-x" = "completion"
+"del" = "delete_selection"
