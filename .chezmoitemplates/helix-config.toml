@@ -39,8 +39,6 @@ B = "extend_prev_word_start"
 "A-b" = "move_prev_long_word_start"
 "A-B" = "extend_prev_long_word_start"
 
-
-
 [keys.normal.space]
 "F" = "file_picker_in_current_buffer_directory"
 "q" = ":quit!"
