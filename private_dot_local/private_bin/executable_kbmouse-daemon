@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""kbmouse-daemon: right-click taskbar icons via Meta+Alt+N.
+
+KWin script kbmouse forwards (index, cursor x, cursor y, screen rects) here.
+We locate the Nth task manager button in plasmashell's AT-SPI tree on the
+panel of the screen containing the cursor, then move the uinput pointer
+there and right-click it. Index 9 clamps to the last icon when fewer
+than 9 exist.
+"""
+import fcntl
+import os
+import struct
+import time
+
+import gi
+gi.require_version('Atspi', '2.0')
+gi.require_version('Gio', '2.0')
+from gi.repository import Atspi, Gio, GLib
+
+# ---- uinput ----
+UI_SET_EVBIT = 0x40045564
+UI_SET_KEYBIT = 0x40045565
+UI_SET_ABSBIT = 0x40045567
+UI_DEV_CREATE = 0x5501
+UI_DEV_DESTROY = 0x5502
+
+EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
+ABS_X, ABS_Y = 0, 1
+BTN_LEFT, BTN_RIGHT = 0x110, 0x111
+SYN_REPORT = 0
+
+os.makedirs(os.path.expanduser('~/.local/state'), exist_ok=True)
+LOG = open(os.path.expanduser('~/.local/state/kbmouse.log'), 'a', buffering=1)
+
+
+def log(*a):
+    print(time.strftime('%H:%M:%S'), *a, file=LOG)
+
+
+class Uinput:
+    """Absolute pointer over the desktop rect [origin, origin+max]."""
+
+    def __init__(self, maxx, maxy, origin=(0, 0)):
+        self.maxx, self.maxy = maxx, maxy
+        self.origin = origin
+        self.fd = os.open('/dev/uinput', os.O_WRONLY | os.O_NONBLOCK)
+        fcntl.ioctl(self.fd, UI_SET_EVBIT, EV_SYN)
+        fcntl.ioctl(self.fd, UI_SET_EVBIT, EV_KEY)
+        fcntl.ioctl(self.fd, UI_SET_EVBIT, EV_ABS)
+        fcntl.ioctl(self.fd, UI_SET_KEYBIT, BTN_LEFT)
+        fcntl.ioctl(self.fd, UI_SET_KEYBIT, BTN_RIGHT)
+        fcntl.ioctl(self.fd, UI_SET_ABSBIT, ABS_X)
+        fcntl.ioctl(self.fd, UI_SET_ABSBIT, ABS_Y)
+        absmax = [0] * 64
+        absmin = [0] * 64
+        absfuzz = [0] * 64
+        absflat = [0] * 64
+        absmax[ABS_X] = maxx
+        absmax[ABS_Y] = maxy
+        buf = struct.pack('<80sHHHHi' + 'i' * 256,
+                          b'kbmouse-abs', 0x03, 0x1234, 0x5678, 1, 0,
+                          *absmax, *absmin, *absfuzz, *absflat)
+        os.write(self.fd, buf)
+        fcntl.ioctl(self.fd, UI_DEV_CREATE)
+        time.sleep(0.15)
+        # first absolute event after device creation is swallowed by libinput
+        self._emit_abs(0, 0)
+        self._syn()
+
+    def _emit(self, etype, code, value):
+        os.write(self.fd, struct.pack('<qqHHi', 0, 0, etype, code, value))
+
+    def _syn(self):
+        self._emit(EV_SYN, SYN_REPORT, 0)
+
+    def _emit_abs(self, x, y):
+        self._emit(EV_ABS, ABS_X, x)
+        self._emit(EV_ABS, ABS_Y, y)
+
+    def move(self, x, y):
+        # translate desktop coords -> device coords
+        self._emit_abs(int(x) - self.origin[0], int(y) - self.origin[1])
+        self._syn()
+
+    def click(self, btn=BTN_RIGHT, hold=0.08):
+        self._emit(EV_KEY, btn, 1)
+        self._syn()
+        time.sleep(hold)
+        self._emit(EV_KEY, btn, 0)
+        self._syn()
+
+    def close(self):
+        try:
+            fcntl.ioctl(self.fd, UI_DEV_DESTROY)
+        except Exception:
+            pass
+        try:
+            os.close(self.fd)
+        except Exception:
+            pass
+
+
+# ---- taskbar discovery via AT-SPI ----
+
+def get_extents(o):
+    e = o.get_extents(Atspi.CoordType.SCREEN)
+    return e.x, e.y, e.width, e.height
+
+
+def find_plasma_app():
+    d = Atspi.get_desktop(0)
+    for i in range(d.get_child_count()):
+        a = d.get_child_at_index(i)
+        if a and 'plasma' in (a.get_name() or ''):
+            return a
+    return None
+
+
+def iter_taskbars(app):
+    """Yield (buttons, panel_rect) per panel: buttons = list of
+    (name, x, y, w, h) task manager entries."""
+    for j in range(app.get_child_count()):
+        f = app.get_child_at_index(j)
+        try:
+            fx, fy, fw, fh = get_extents(f)
+        except Exception:
+            continue
+        if fw <= 0 or fh <= 0:
+            continue
+        horizontal = fw >= fh
+        buttons = []
+        for k in range(f.get_child_count()):
+            o = f.get_child_at_index(k)
+            try:
+                if o.get_role_name() != 'button':
+                    continue
+                x, y, w, h = get_extents(o)
+                if w <= 0 or h <= 0:
+                    continue
+                # task buttons are the largest kind: bigger than the
+                # launcher (36) and tray items (28)
+                if w < 40 or h < 40:
+                    continue
+                buttons.append(((o.get_name() or '?').split('\n')[0][:40],
+                                x, y, w, h))
+            except Exception:
+                continue
+        if len(buttons) < 2:
+            continue
+        # keep the longest contiguous run of same-sized, evenly spaced
+        # buttons (the task manager); drops panel-edge strays
+        buttons.sort(key=lambda b: (b[1], b[2]))
+        groups = [[buttons[0]]]
+        for b in buttons[1:]:
+            p = groups[-1][-1]
+            if horizontal:
+                gap = b[1] - (p[1] + p[3])
+            else:
+                gap = b[2] - (p[2] + p[4])
+            same = abs(b[3] - p[3]) <= 2 and abs(b[4] - p[4]) <= 2
+            if -2 <= gap <= 10 and same:
+                groups[-1].append(b)
+            else:
+                groups.append([b])
+        best = max(groups, key=len)
+        yield best, (fx, fy, fw, fh)
+
+
+uin = None  # created on first Click, when screen rects are known
+
+
+def on_click(conn, sender, path, iface, method, params, invocation):
+    global uin
+    index, cx, cy, rects = params.unpack()
+    log(f"click idx={index} cursor=({cx},{cy})")
+    try:
+        parsed = [tuple(int(v) for v in r.split(',')) for r in rects.split(';') if r]
+        # build uinput over the desktop union once geometry is known
+        if parsed:
+            ux0 = min(r[0] for r in parsed)
+            uy0 = min(r[1] for r in parsed)
+            ux1 = max(r[0] + r[2] for r in parsed)
+            uy1 = max(r[1] + r[3] for r in parsed)
+            if uin is None or (uin.maxx, uin.maxy) != (ux1 - 1 - ux0, uy1 - 1 - uy0) \
+                    or uin.origin != (ux0, uy0):
+                if uin is not None:
+                    uin.close()
+                log(f"creating uinput for desktop ({ux0},{uy0})-({ux1},{uy1})")
+                uin = Uinput(ux1 - 1 - ux0, uy1 - 1 - uy0, origin=(ux0, uy0))
+        else:
+            if uin is None:
+                uin = Uinput(1600, 1000)
+
+        # screen containing cursor
+        screen_rect = None
+        for (sx, sy, sw, sh) in parsed:
+            if sx <= cx < sx + sw and sy <= cy < sy + sh:
+                screen_rect = (sx, sy, sw, sh)
+                break
+
+        app = find_plasma_app()
+        if app is None:
+            log("no plasmashell in a11y tree")
+            return
+        best = None
+        for buttons, (fx, fy, fw, fh) in iter_taskbars(app):
+            if screen_rect:
+                sox0, soy0 = screen_rect[0], screen_rect[1]
+                sox1, soy1 = screen_rect[0] + screen_rect[2], screen_rect[1] + screen_rect[3]
+                if fx >= sox1 or fx + fw <= sox0 or fy >= soy1 or fy + fh <= soy0:
+                    continue
+            if best is None or len(buttons) > len(best[0]):
+                best = (buttons, (fx, fy, fw, fh))
+        if best is None:
+            log("no taskbar found on cursor screen")
+            return
+        buttons = best[0]
+        n = len(buttons)
+        if index == 9 and n < 9:
+            i = n - 1  # clamp to last icon
+        else:
+            i = index - 1
+        if i >= n:
+            log(f"index {index} beyond {n} icons; nothing to click")
+            return
+        name, x, y, w, h = buttons[i]
+        log(f"clicking '{name}' ({n} icons) at ({x + w // 2},{y + h // 2})")
+        uin.move(x + w // 2, y + h // 2)
+        time.sleep(0.03)
+        uin.click(BTN_RIGHT)
+    except Exception as e:
+        log("ERROR", repr(e))
+    finally:
+        invocation.return_value(None)
+
+
+def main():
+    node = Gio.DBusNodeInfo.new_for_xml(
+        '<node><interface name="org.kbmouse">'
+        '<method name="Click">'
+        '<arg type="i" direction="in"/><arg type="i" direction="in"/>'
+        '<arg type="i" direction="in"/><arg type="s" direction="in"/>'
+        '</method></interface></node>')
+    Gio.bus_own_name(Gio.BusType.SESSION, 'org.kbmouse',
+                     Gio.BusNameOwnerFlags.NONE,
+                     lambda conn, name: conn.register_object(
+                         '/kbmouse', node.interfaces[0], on_click),
+                     None, None)
+    log("daemon ready")
+    GLib.MainLoop().run()
+
+
+if __name__ == '__main__':
+    main()

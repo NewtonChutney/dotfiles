@@ -1,0 +1,37 @@
+{{- /*
+  kbmouse: Meta+Alt+1-9 right-clicks taskbar icons (KWin script + DBus daemon + uinput).
+  kde.plasma role. run_onchange: re-runs when this content changes.
+  Idempotent: installs a11y env drop-in, enables + starts the user service.
+  NOTE: the a11y drop-in only takes effect after plasmashell restarts;
+  restarting plasmashell is safe (session survives) but is left to the user
+  to avoid disrupting a live desktop.
+*/ -}}
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "kde.plasma" -}}
+#!/bin/sh
+set -eu
+
+if ! command -v systemctl >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+    echo "kde: kbmouse needs systemd + python3; skipping" >&2
+    exit 0
+fi
+
+# plasmashell must expose AT-SPI (taskbar geometry source)
+DROPIN="$HOME/.config/systemd/user/plasma-plasmashell.service.d/override.conf"
+if [ -f "$DROPIN" ] && grep -q QT_LINUX_ACCESSIBILITY_ALWAYS_ON "$DROPIN"; then
+    :
+else
+    echo "kde: kbmouse WARNING: $DROPIN missing QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1"
+    echo "kde: kbmouse: restart plasmashell after applying (safe: session survives)"
+fi
+
+# /dev/uinput write access (ACL usually comes from kdeconnect udev rule)
+if [ ! -w /dev/uinput ]; then
+    echo "kde: kbmouse WARNING: /dev/uinput not writable — fix with:" >&2
+    echo "  sudo setfacl -m u:$USER:rw /dev/uinput" >&2
+fi
+
+systemctl --user daemon-reload
+systemctl --user enable --now kbmouse.service
+echo "kde: kbmouse enabled (Meta+Alt+1-9 = right-click taskbar icon N; 9 clamps to last)"
+{{- end -}}

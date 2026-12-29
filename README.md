@@ -32,7 +32,7 @@ Nested roles: select a parent = all descendants. Hand-edit chezmoi.toml for any 
 | shell | shell.fish, shell.starship, shell.ripgrep, shell.fd, shell.fzf, shell.zoxide, shell.htop | fish, starship*, rg, fd, fzf, zoxide, htop | fish/, starship.toml |
 | tools | tools.hx, tools.lazygit, tools.yazi, tools.zellij | helix, lazygit, yazi*, zellij* | helix/ (user + root), yazi/, zellij/ |
 | pi | pi.git, pi.curl, pi.tailscale | git, curl, tailscale | tailscale sysctl/cert, pwm-fan (Pi hardware) |
-| kde | kde.plasma | — (KDE Plasma built-ins) | kde-settings: per-key KDE customizations (kwin, shortcuts, window rules), interactive y/N apply |
+| kde | kde.plasma | — (KDE Plasma built-ins) | kde-settings: per-key KDE customizations (kwin, shortcuts, window rules), interactive y/N apply; kbmouse: Meta+Alt+1-9 right-clicks taskbar icon N (9 = last if fewer), KWin script + DBus daemon + uinput |
 
 Role membership is defined in `.chezmoitemplates/roles.gotmpl` (single source of truth; edit there, not in each script).
 

@@ -41,4 +41,9 @@ root_
 {{- end }}
 {{- if not (hasKey $active "kde.plasma") }}
 .local/bin/kde-settings
+.local/bin/kbmouse-daemon
+.local/bin/kbmouse-load-kwin-script
+.local/share/kwin/scripts/kbmouse
+.config/systemd/user/kbmouse.service
+.config/systemd/user/plasma-plasmashell.service.d
 {{- end }}

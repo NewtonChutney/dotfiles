@@ -1,0 +1,21 @@
+#!/bin/bash
+# Load the kbmouse KWin script into the running kwin instance via DBus.
+# Idempotent: unloads any previous instance first, then loads exactly once.
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
+SCRIPT=~/.local/share/kwin/scripts/kbmouse/contents/code/main.js
+
+# drop any previous instance (returns false if none loaded — ignore)
+gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+    --method org.kde.kwin.Scripting.unloadScript kbmouse >/dev/null 2>&1
+
+SID=""
+for i in $(seq 1 60); do
+    SID=$(gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.loadScript "$SCRIPT" kbmouse 2>/dev/null | tr -d '(),')
+    [ -n "$SID" ] && break
+    sleep 1
+done
+[ -z "$SID" ] && exit 1
+gdbus call --session --dest org.kde.KWin --object-path /Scripting/Script$SID \
+    --method org.kde.kwin.Script.run >/dev/null
+echo "kbmouse kwin script loaded (sid=$SID)"

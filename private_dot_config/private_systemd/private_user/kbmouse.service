@@ -1,0 +1,13 @@
+[Unit]
+Description=kbmouse: right-click taskbar icons via Meta+Alt+N
+After=plasma-plasmashell.service graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/kbmouse-daemon
+ExecStartPost=%h/.local/bin/kbmouse-load-kwin-script
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
