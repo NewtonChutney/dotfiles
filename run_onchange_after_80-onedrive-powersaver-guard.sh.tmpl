@@ -1,0 +1,24 @@
+{{- /*
+  onedrive powersaver guard (sync.onedrive role).
+  run_onchange: re-runs only when this script's content changes.
+  Idempotent: daemon-reload + enable --now; enable is a no-op if already active.
+  Requires the onedrive user service to be enabled (onedrive package provides
+  /usr/lib/systemd/user/onedrive.service; authorize onedrive interactively first).
+*/ -}}
+{{ $active := includeTemplate "roles.gotmpl" . | fromJson -}}
+{{ if hasKey $active "sync.onedrive" -}}
+#!/bin/sh
+set -eu
+if ! command -v onedrive >/dev/null 2>&1; then
+    echo "sync.onedrive: onedrive not installed — dnf install onedrive / see abraunegg/onedrive docs" >&2
+    exit 0
+fi
+if [ ! -f "$HOME/.config/onedrive/config" ]; then
+    echo "sync.onedrive: not authorized yet (no ~/.config/onedrive/config); run 'onedrive' interactively, then:" >&2
+    echo "  systemctl --user enable --now onedrive.service onedrive-powersaver-guard.service" >&2
+    exit 0
+fi
+systemctl --user daemon-reload
+systemctl --user enable --now onedrive.service
+systemctl --user enable --now onedrive-powersaver-guard.service
+{{- end }}

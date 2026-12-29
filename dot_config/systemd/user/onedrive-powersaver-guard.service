@@ -1,0 +1,13 @@
+[Unit]
+Description=Pause onedrive.service while the power profile is power-saver
+Documentation=https://github.com/abraunegg/onedrive
+# Run our initial check after onedrive's own startup (incl. its 15s sleep)
+After=onedrive.service
+
+[Service]
+ExecStart=%h/.local/bin/onedrive-powersaver-guard.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

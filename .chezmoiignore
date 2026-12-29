@@ -47,3 +47,7 @@ root_
 .config/systemd/user/kbmouse.service
 .config/systemd/user/plasma-plasmashell.service.d
 {{- end }}
+{{- if not (hasKey $active "sync.onedrive") }}
+.local/bin/onedrive-powersaver-guard.sh
+.config/systemd/user/onedrive-powersaver-guard.service
+{{- end }}

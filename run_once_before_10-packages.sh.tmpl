@@ -49,6 +49,10 @@
 {{- /* dnf: tailscale in Fedora repos */ -}}
 {{- $dnf = concat $dnf (list "tailscale") -}}
 {{- end -}}
+{{- if hasKey $active "sync.onedrive" -}}
+{{- $dnf = concat $dnf (list "onedrive") -}}
+{{- /* apt: no Debian package; upstream install (see abraunegg/onedrive docs) */ -}}
+{{- end -}}
 {{- if hasKey $active "tools.hx" -}}
 {{- /* Debian ships helix as 'hx', Fedora as 'helix' (same binary) */ -}}
 {{- $apt = concat $apt (list "hx") -}}

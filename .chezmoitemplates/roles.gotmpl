@@ -10,6 +10,7 @@
       tools > tools.hx, tools.lazygit, tools.yazi, tools.zellij
       pi    > pi.git, pi.curl, pi.tailscale
       kde   > kde.plasma
+      sync  > sync.onedrive
 
   Legacy flat names (base, editors, dev, pi, kde-dev) alias into the tree so
   existing chezmoi.toml configs keep working.
@@ -23,6 +24,7 @@
     "tools"         (list "tools.hx" "tools.lazygit" "tools.yazi" "tools.zellij")
     "pi"            (list "pi.git" "pi.curl" "pi.tailscale")
     "kde"           (list "kde.plasma")
+    "sync"          (list "sync.onedrive")
 -}}
 {{- $active := dict -}}
 {{- range $_, $r := .roles -}}

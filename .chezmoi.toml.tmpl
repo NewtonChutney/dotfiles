@@ -6,7 +6,7 @@
 {{- $roles := list -}}
 {{- if stdinIsATTY -}}
 {{- if not (hasKey . "roles") -}}
-{{- $groups := promptMultichoice "Which groups? (enter = none)" (list "shell" "tools" "pi" "kde") -}}
+{{- $groups := promptMultichoice "Which groups? (enter = none)" (list "shell" "tools" "pi" "kde" "sync") -}}
 {{- range $_, $g := $groups -}}
 {{- if eq $g "shell" -}}
 {{- $sub := promptMultichoice "shell: (enter = all)" (list "shell.fish" "shell.starship" "shell.ripgrep" "shell.fd" "shell.fzf" "shell.zoxide" "shell.htop") -}}
@@ -20,6 +20,9 @@
 {{- else if eq $g "kde" -}}
 {{- $sub := promptMultichoice "kde: (enter = all)" (list "kde.plasma") -}}
 {{- if not $sub -}}{{- $roles = concat $roles (list "kde") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
+{{- else if eq $g "sync" -}}
+{{- $sub := promptMultichoice "sync: (enter = all)" (list "sync.onedrive") -}}
+{{- if not $sub -}}{{- $roles = concat $roles (list "sync") -}}{{- else -}}{{- $roles = concat $roles $sub -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- else -}}

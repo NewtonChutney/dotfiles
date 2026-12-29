@@ -33,6 +33,7 @@ Nested roles: select a parent = all descendants. Hand-edit chezmoi.toml for any 
 | tools | tools.hx, tools.lazygit, tools.yazi, tools.zellij | helix, lazygit, yazi*, zellij* | helix/ (user + root), yazi/, zellij/ |
 | pi | pi.git, pi.curl, pi.tailscale | git, curl, tailscale | tailscale sysctl/cert, pwm-fan (Pi hardware) |
 | kde | kde.plasma | — (KDE Plasma built-ins) | kde-settings: per-key KDE customizations (kwin, shortcuts, window rules), interactive y/N apply; kbmouse: Meta+Alt+1-9 right-clicks taskbar icon N (9 = last if fewer), KWin script + DBus daemon + uinput |
+| sync | sync.onedrive | onedrive | powersaver guard: systemd user units that pause onedrive.service while the PPD profile is power-saver |
 
 Role membership is defined in `.chezmoitemplates/roles.gotmpl` (single source of truth; edit there, not in each script).
 
